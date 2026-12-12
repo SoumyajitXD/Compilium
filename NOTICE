@@ -1,0 +1,14 @@
+Compilium
+Copyright 2026 Soumyajit Biswas
+
+Original Compilium source code is licensed under the Apache License, Version 2.0.
+
+This product includes software developed by third parties, including:
+- Embeddium (LGPL-3.0-only), derived from Rubidium and Sodium (CaffeineMC / JellySquid, embeddedt, NanoLive, Asek3, XFactHD, Pepper, CelestialAbyss, input-Here).
+- Reese's Sodium Options portions (MIT, Copyright 2021 FlashyReese).
+- MixinExtras Forge 0.3.5 (MIT, Copyright 2022-present LlamaLad7).
+- ASM ClassReader-derived parser in ClassConstantPoolParser.java (BSD-3-Clause, Copyright 2000-2011 INRIA, France Telecom).
+- FastUtil MergeSort.java (Apache-2.0, Copyright 2002-2017 Sebastiano Vigna; and Copyright 1999 CERN permission notice).
+- Canvas ShaderWorkarounds.java (Apache-2.0, Copyright 2020 Grondag).
+
+See THIRD_PARTY_NOTICES.md and LICENSING.md for complete notices and license texts.

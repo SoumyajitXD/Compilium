@@ -1,12 +1,96 @@
-# Licensing & Distribution Architecture — Compilium V1.0.0
+# Compilium — Software License and Distribution Terms
 
-> **Scope Disclaimer:** This document is an evidence-backed engineering compliance review of the Compilium V1.0.0 source tree and build outputs. It is not formal legal advice.
+Copyright © 2026 Soumyajit Biswas (SoumyajitXD).
 
-## 1. Repository-Wide License Scope
+Compilium is an open-source Minecraft performance optimization project incorporating independently developed software and third-party open-source components.
 
-The root [`../LICENSE`](../LICENSE) file at the top level of the `SoumyajitXD/Compilium` repository contains the **Apache License 2.0** for original Compilium-authored code. It does **not** relicense upstream third-party code incorporated into `Compilium/genesis-renderer/`.
+### Licensing framework
 
-Inside `Compilium/`, license boundaries are defined per component as follows:
+Original Compilium software is licensed under the Apache License, Version 2.0, except where otherwise identified.
+
+Embeddium-derived components and applicable modifications remain licensed under the GNU Lesser General Public License, Version 3.0 only.
+
+Additional third-party components remain governed by their respective licenses.
+
+The principal licensing expression is:
+
+`Apache-2.0 AND LGPL-3.0-only`
+
+### Use, modification and distribution
+
+Users and developers may use, reproduce, modify, fork and redistribute Compilium, including for commercial purposes, subject to the applicable component licenses.
+
+Distributors must preserve required copyright notices, attribution, applicable license texts, modification notices and corresponding-source materials.
+
+Recipients retain their applicable rights to modify, rebuild and recombine LGPL-covered components, including reverse engineering for debugging such modifications as permitted by the governing license.
+
+### Modpack inclusion
+
+Compilium may be included in public, private, commercial and non-commercial modpacks, subject to applicable licensing and platform requirements.
+
+Separate authorization is not required for activities already permitted by the applicable software licenses.
+
+Maintainers are encouraged to distribute official builds and provide appropriate attribution.
+
+### Project identity and branding
+
+Software licensing does not independently grant trademark or branding rights beyond those expressly provided by the applicable licenses or law.
+
+Reasonable use of the Compilium name for attribution, compatibility information and identification of the project's origin is permitted.
+
+Unofficial distributions must not falsely claim official affiliation or endorsement.
+
+Branding assets remain governed by their respective applicable license notices.
+
+### Third-party components
+
+Third-party components retain their applicable copyright notices and software licenses.
+
+The governing licenses, third-party attribution, modification notices and source provenance must be preserved as required.
+
+### Corresponding source
+
+Corresponding source code, build instructions and applicable recombination materials are provided through the official repository and release distributions.
+
+Repository:
+
+https://github.com/SoumyajitXD/Compilium
+
+Forge 1.20.1 source:
+
+https://github.com/SoumyajitXD/Compilium/tree/Forge1.20.1
+
+Release distributions:
+
+https://github.com/SoumyajitXD/Compilium/releases
+
+### Warranty and liability
+
+Compilium is provided AS IS, subject to the warranty disclaimers and limitations of liability contained in its governing licenses and applicable law.
+
+Specific performance improvements, uninterrupted operation and universal compatibility are not guaranteed.
+
+### Independence
+
+Compilium is an independent community-developed project and is not affiliated with or endorsed by Mojang Studios, Microsoft or the Embeddium development team.
+
+### Governing terms
+
+This notice describes Compilium's licensing framework. It does not replace the complete standard license texts or impose additional restrictions on rights granted by those licenses.
+
+If any provision conflicts with a component's governing license, the governing license takes precedence.
+
+Developed and maintained by SoumyajitXD.
+
+Copyright © 2026 Soumyajit Biswas.
+
+---
+
+## Component & Combined-Work Reference
+
+### Repository-Wide License Scope
+
+The root `LICENSE` file contains the **Apache License 2.0** for original Compilium-authored code. It does **not** relicense upstream third-party code incorporated into `Compilium/genesis-renderer/`.
 
 | Component / Path | License | Copyright / Upstream |
 | --- | --- | --- |
@@ -21,29 +105,24 @@ Inside `Compilium/`, license boundaries are defined per component as follows:
 | `me/jellysquid/mods/sodium/client/gl/shader/ShaderWorkarounds.java` | `Apache-2.0` | Copyright © 2020 Grondag |
 | Bundled Jar-in-Jar `mixinextras-forge-0.3.5.jar` | `MIT` | Copyright © 2022–present LlamaLad7 (`LICENSES/MIT-MixinExtras.txt`) |
 
-## 2. Combined Work & LGPL-3.0 Section 4 Compliance
+### Combined Work & LGPL-3.0 Section 4 Recombination
 
-`genesis-renderer/` produces a single combined mod JAR (`compilium-1.0.0.jar`) that integrates the `LGPL-3.0-only` Embeddium-derived renderer with `Apache-2.0` Compilium subsystems (`src/compilium/`) and declares `license="Apache-2.0 AND LGPL-3.0-only"` in `META-INF/mods.toml`.
+`genesis-renderer/` produces the combined mod JAR (`compilium-1.0.0.jar`) integrating the `LGPL-3.0-only` Embeddium-derived renderer with `Apache-2.0` Compilium subsystems (`src/compilium/`) and declares `license="Apache-2.0 AND LGPL-3.0-only"` in `META-INF/mods.toml`.
 
-Under **LGPL-3.0 Section 4 (Combined Works)**:
-1. **Notices & License Texts:** The combined JAR ships `COPYING` (GPL-3.0), `COPYING.LESSER` (LGPL-3.0), `COMPILIUM-LICENSE` (Apache-2.0), `COMPILIUM-THIRD-PARTY-NOTICES.md`, `licenses/rso.txt`, and `META-INF/jarjar/mixinextras-forge-0.3.5.jar` (which includes `LICENSE_MixinExtras`).
-2. **Modification & Recombination:** Because Java bytecode in a single Minecraft Forge mod JAR is statically/directly linked at compile time, recipients exercise their Section 4(d)(0) right to modify the LGPL-3.0-only renderer and recombine it with Compilium by rebuilding from the complete corresponding source published in this repository:
+1. **Notices & License Texts in JAR:** `COPYING` (GPL-3.0), `COPYING.LESSER` (LGPL-3.0), `COMPILIUM-LICENSE` (Apache-2.0), `COMPILIUM-THIRD-PARTY-NOTICES.md`, `licenses/rso.txt`, and `META-INF/jarjar/mixinextras-forge-0.3.5.jar` (`LICENSE_MixinExtras`).
+2. **Modification & Recombination:** Recipients may modify the `LGPL-3.0-only` renderer and recombine it with Compilium by rebuilding from the corresponding source:
    ```bash
    cd genesis-renderer
    ./gradlew --no-daemon test reobfJar
    ```
-3. **No Anti-Reverse-Engineering Restrictions:** Neither Compilium's Apache-2.0 license nor any accompanying documentation restricts reverse engineering for debugging modifications to the covered library.
+3. **Excluded Restricted Inputs:** Official Mojang Minecraft `1.20.1` `client_mappings` are governed by the Minecraft EULA and are **not** redistributed. `genesis-renderer/buildSrc` downloads and verifies them (SHA-1 and pinned SHA-256) at build time.
 
-## 3. Excluded Restricted Inputs
+### License Texts Directory
 
-Official Mojang Minecraft client obfuscation mappings (`client_mappings` for `1.20.1`) are governed by the Minecraft EULA and are **not** redistributed in this repository, source archives, or built JARs. `genesis-renderer/buildSrc` retrieves them directly from Mojang's official version manifest into `$GRADLE_USER_HOME/caches/embeddium-mappings/` (outside the repository) and verifies both SHA-1 and pinned SHA-256 checksums.
-
-## 4. License Texts Directory
-
-Full texts of all applicable licenses are stored in [`LICENSES/`](LICENSES/):
-- [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)
-- [`LICENSES/LGPL-3.0-only.txt`](LICENSES/LGPL-3.0-only.txt)
-- [`LICENSES/GPL-3.0-only.txt`](LICENSES/GPL-3.0-only.txt)
-- [`LICENSES/MIT-RSO.txt`](LICENSES/MIT-RSO.txt)
-- [`LICENSES/MIT-MixinExtras.txt`](LICENSES/MIT-MixinExtras.txt)
-- [`LICENSES/BSD-3-Clause-INRIA.txt`](LICENSES/BSD-3-Clause-INRIA.txt)
+Full texts of all applicable licenses are stored in `LICENSES/`:
+- `LICENSES/Apache-2.0.txt`
+- `LICENSES/LGPL-3.0-only.txt`
+- `LICENSES/GPL-3.0-only.txt`
+- `LICENSES/MIT-RSO.txt`
+- `LICENSES/MIT-MixinExtras.txt`
+- `LICENSES/BSD-3-Clause-INRIA.txt`
