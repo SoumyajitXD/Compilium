@@ -1,0 +1,19 @@
+# Validation report — dev.12
+
+Offline-validated dev.12 candidate; not runtime-qualified or release-ready. Baseline branch `dev/rendering-compatibility-dev11` at `6f94b383784a36d3424dff7226f3c2f4c46ebf57`; prior dev.11 JAR SHA-256 matched `08e052599365a526671ba8f23c6909a7d9922f98a4b4992bef6ac5da097c2661`. Supplied log files in `CompiliumLogs` dated `2026-12-07 06:12:18` identify `compilium-1.0.0-dev.8.jar` (`StringSplitterMixin`), not a dev.11 or dev.12 crash. No dev.11 or dev.12 runtime evidence exists.
+
+Two independent Java 17 (`17.0.17+10`) `clean build verifyProductionJar --no-daemon` runs passed and produced identical SHA-256 `1B38FFBDD25927FCFBE833D6DA2AB0781475E081511F2CEF20C276BD91C55308`, size `1,168,060` bytes (`compilium-1.0.0-dev.12.jar`). Main Java tests: `205` (0 failures); recorder tests: `10` (0 failures); Python tests: `23` passed (`3` subtests). Static production verifier: `15` mixins, `63` checks, and `9` rejected malformed fixtures (preserving the 8 prior fixtures plus `optional-activation`). JAR includes `META-INF/LICENSE` and original logo SHA-256 `d15a9a3e125a19b0c5dcbcbe2075addfd4522d344965efb59b8613424212feff`; no nested JARs and no benchmark, JMH, or replay laboratory classes.
+
+Genuine four-policy replay (`runFourPolicyReplay`) executed `NONE`, `THRESHOLD`, `DEV10_ACTUAL` (unmodified `a618453` bytecode loaded via child-first `URLClassLoader`), and `DEV12_ACTUAL` across 10 deterministic scenarios in both closed-loop simulation and open-loop replay (`build/replay-results-dev12.json`). Targeted JMH benchmarks (`build/jmh-results-dev12.json`) completed with 3 independent forks, 5 warmup iterations, 5 measurement iterations, and GC allocation profiling on JDK 17. Leaves optimization was evaluated against Embeddium 0.3.31 and explicitly deferred to dev.13 without a placeholder setting. No live Minecraft client, Mixin runtime application, shader run, or gameplay qualification was performed; the developer will conduct manual runtime qualification.
+
+| Objective | Result | Evidence |
+|---|---|---|
+| A — Complete feature compatibility registry | PASS | `FeatureCompatibilityRegistry` (21 features), `ModCompatibility` version/API checks, `CompiliumClient` consumption, `FeatureCompatibilityRegistryTest` |
+| B — Entity and block entity rendering | PASS | `EntityDistanceOptimizer`, `EntityRenderDispatcherDistanceMixin`, `BlockEntityDistanceOptimizer`, `CompiliumExemptionScreen`, `EntityVisibilityPolicyTest`, `BlockEntityExemptionsTest` |
+| C — Protected settings and adaptive lifecycle safety | PASS | `ConfigMigration`, `MultiActionArbiter` ownership tokens & LIFO rollback, `AdaptiveController` settling/attribution/oscillation guards, `LearningPersistence` quarantine, `AdaptiveLifecycleSafetyTest` |
+| D — Genuine four-policy replay | PASS | `FourPolicyReplayLab` executing `NONE`, `THRESHOLD`, `DEV10_ACTUAL` (`a618453`), `DEV12_ACTUAL` across 10 scenarios (`FourPolicyReplayTest`, `build/replay-results-dev12.json`), excluded from JAR |
+| Production static regression validation | PASS | `15` mixins, `63` checks, `9` negative fixtures rejected (including `optional-activation`) |
+| Clean reproducible build | PASS | Two independent Java 17 clean builds produced identical SHA-256 `1B38FFBDD25927FCFBE833D6DA2AB0781475E081511F2CEF20C276BD91C55308` |
+| Leaves optimization (optional stretch) | DEFERRED (dev.13) | Embeddium 0.3.31 inspection (`BlockOcclusionCache` internal / `BlockRendererRegistry` custom); no placeholder setting added |
+
+BUILD-READY: yes. PRODUCTION-MIXINS-STATIC-VERIFIED: yes (not live runtime application). COMPATIBILITY-ARCHITECTURE-COMPLETE: yes (offline). OFFLINE-VALIDATED: yes. RUNTIME-READY: manual experimental testing only. RUNTIME-VALIDATED: no. PERFORMANCE-VALIDATED: no (microbenchmarks only). RELEASE-READY: no.

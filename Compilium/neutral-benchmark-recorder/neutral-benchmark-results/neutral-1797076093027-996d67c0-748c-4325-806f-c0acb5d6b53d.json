@@ -1,0 +1,13 @@
+{
+  "recorderModId": "neutralbenchmarkrecorder",
+  "recorderVersion": "1.1.0",
+  "phase": "SETTLE",
+  "mode": "gui",
+  "settleTicks": 10,
+  "measurementTicks": 20,
+  "sessionValid": false,
+  "invalidReason": "aborted_before_complete",
+  "motionEvidence": {"samples":0,"start":[0.0,0.0,0.0,0.0,0.0],"end":[0.0,0.0,0.0,0.0,0.0],"maxDisplacementBlocks":0.0,"maxYawDeltaDegrees":0.0,"maxPitchDeltaDegrees":0.0},
+  "frameCount": 0,
+  "frameEndTimestampsNanos": []
+}

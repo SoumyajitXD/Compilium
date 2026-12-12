@@ -1,0 +1,45 @@
+// Dev.12 regression tests, kept separate from the production artifact.
+// historicalDev10 sources are copied verbatim from Compilium commit a618453.
+sourceSets {
+    devBenchmark {
+        java.srcDir 'src/devBenchmark/java'
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+    test {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.devBenchmark.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.devBenchmark.output
+    }
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+def historicalClasses = layout.buildDirectory.dir('dev10-classes')
+def compileHistorical = tasks.register('compileHistoricalDev10', JavaCompile) {
+    description = 'Compile exact historical adaptive sources from commit a618453 for policy replay.'
+    source = fileTree('src/historicalDev10/java') { include '**/*.java' }
+    classpath = sourceSets.main.compileClasspath
+    destinationDirectory = historicalClasses
+    options.encoding = 'UTF-8'
+    options.release = 17
+    options.compilerArgs.add('-proc:none')
+}
+
+tasks.named('test', Test) {
+    dependsOn compileHistorical
+    useJUnitPlatform()
+    systemProperty 'compilium.dev10.classesDir', historicalClasses.get().asFile.absolutePath
+}
+
+tasks.register('runOfflineBenchmarks', JavaExec) {
+    group = 'verification'
+    description = 'Runs forked-JVM offline performance benchmarks for Compilium hot paths.'
+    dependsOn 'devBenchmarkClasses'
+    classpath = sourceSets.devBenchmark.runtimeClasspath
+    mainClass = 'com.soumyajit.compilium.benchmark.OfflineBenchmarkHarness'
+    jvmArgs '-Xms512m', '-Xmx512m', '-XX:+UseG1GC'
+    args layout.buildDirectory.dir('benchmark-results').get().asFile.absolutePath
+}

@@ -1,0 +1,266 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+
+version = mod_version
+group = mod_group_id
+
+base { archivesName = mod_id }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+sourceSets {
+    devBenchmark {
+        java.srcDir 'src/devBenchmark/java'
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+    test {
+        compileClasspath += sourceSets.devBenchmark.output
+        runtimeClasspath += sourceSets.devBenchmark.output
+    }
+    jmh {
+        java.srcDir 'src/jmh/java'
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+
+def refmapFile = layout.buildDirectory.file('generated/mixin/compilium.refmap.json')
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    copyIdeResources = true
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'info'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            arg '-mixin.config=compilium.mixins.json'
+            mods { "${mod_id}" { source sourceSets.main } }
+        }
+        client { }
+        server { }
+        clientBenchmark { }
+        clientBenchmarkSingleplayer { }
+        clientBenchmarkSingleplayerBaseline { }
+        clientBenchmarkSingleplayerOptimized { }
+        clientBenchmarkSingleplayerJfr { }
+        serverBenchmark { }
+    }
+}
+
+// ForgeGradle assigns the client/server launch modules after normal run configuration.
+// Merge after that resolution so the dedicated variants retain the validated module path.
+afterEvaluate {
+    minecraft.runs.clientBenchmark.merge(minecraft.runs.client, true)
+    minecraft.runs.clientBenchmark.workingDirectory project.file('run-benchmark-client')
+    minecraft.runs.clientBenchmark.property 'compilium.benchmark', 'true'
+    minecraft.runs.clientBenchmark.property 'compilium.benchmark.resultsDir', project.file('run/compilium-benchmarks/results').absolutePath
+    minecraft.runs.clientBenchmark.args '--quickPlayMultiplayer', '127.0.0.1:25565', '--quickPlayPath', 'quickPlay/compilium-benchmark.json'
+    minecraft.runs.clientBenchmarkSingleplayer.merge(minecraft.runs.client, true)
+    minecraft.runs.clientBenchmarkSingleplayer.workingDirectory project.file('run-benchmark-singleplayer')
+    minecraft.runs.clientBenchmarkSingleplayer.property 'compilium.benchmark', 'true'
+    minecraft.runs.clientBenchmarkSingleplayer.property 'compilium.benchmark.requireIntegratedServer', 'true'
+    minecraft.runs.clientBenchmarkSingleplayer.property 'compilium.benchmark.worldFolder', 'CompiliumBenchmark'
+    minecraft.runs.clientBenchmarkSingleplayer.property 'compilium.benchmark.scenario', 'singleplayer-disposable-benchmark-world'
+    minecraft.runs.clientBenchmarkSingleplayer.property 'compilium.benchmark.resultsDir', project.file('run-benchmark-singleplayer/compilium-benchmarks/results').absolutePath
+    minecraft.runs.clientBenchmarkSingleplayer.args '--quickPlaySingleplayer', 'CompiliumBenchmark', '--quickPlayPath', 'quickPlay/compilium-singleplayer-benchmark.json'
+    minecraft.runs.clientBenchmarkSingleplayerBaseline.merge(minecraft.runs.clientBenchmarkSingleplayer, true)
+    minecraft.runs.clientBenchmarkSingleplayerBaseline.property 'compilium.benchmark.optimizations', 'false'
+    minecraft.runs.clientBenchmarkSingleplayerOptimized.merge(minecraft.runs.clientBenchmarkSingleplayer, true)
+    minecraft.runs.clientBenchmarkSingleplayerOptimized.property 'compilium.benchmark.optimizations', 'true'
+    minecraft.runs.clientBenchmarkSingleplayerJfr.merge(minecraft.runs.clientBenchmarkSingleplayer, true)
+    minecraft.runs.clientBenchmarkSingleplayerJfr.arg '--jfrProfile'
+    minecraft.runs.serverBenchmark.merge(minecraft.runs.server, true)
+    minecraft.runs.serverBenchmark.workingDirectory project.file('run-benchmark-server')
+    minecraft.runs.serverBenchmark.arg '--nogui'
+}
+
+repositories {
+    maven { url = 'https://api.modrinth.com/maven' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    // Compile against Embeddium public APIs; never bundled or redistributed.
+    implementation fg.deobf("maven.modrinth:embeddium:${embeddium_version}")
+
+    // Mixin annotation processor for SRG refmap generation (uses cached mixin-0.8.5.jar + MC/Forge libs).
+    annotationProcessor 'org.spongepowered:mixin:0.8.5'
+    annotationProcessor 'com.google.code.gson:gson:2.10'
+    annotationProcessor 'com.google.guava:guava:31.1-jre'
+    annotationProcessor 'org.ow2.asm:asm-tree:9.9.1'
+    annotationProcessor 'org.ow2.asm:asm-commons:9.9.1'
+    annotationProcessor 'org.ow2.asm:asm-util:9.9.1'
+    annotationProcessor 'org.ow2.asm:asm:9.9.1'
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+
+    jmhImplementation 'org.openjdk.jmh:jmh-core:1.37'
+    jmhAnnotationProcessor 'org.openjdk.jmh:jmh-generator-annprocess:1.37'
+}
+
+tasks.named('compileJava', JavaCompile).configure {
+    dependsOn 'createMcpToSrg'
+    def tsrgFile = tasks.named('createMcpToSrg').get().output.get().asFile
+    def outRefMap = refmapFile.get().asFile
+    outputs.file(outRefMap)
+    doFirst {
+        outRefMap.parentFile.mkdirs()
+    }
+    options.compilerArgs += [
+        '-AmappingTypes=tsrg',
+        "-AreobfTsrgFile=${tsrgFile.absolutePath}".toString(),
+        "-AoutRefMapFile=${outRefMap.absolutePath}".toString(),
+        "-AdefaultObfuscationEnv=searge"
+    ]
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    def replaceProperties = [
+        minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
+        forge_version_range: forge_version_range, loader_version_range: loader_version_range,
+        mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
+        mod_authors: mod_authors, mod_description: mod_description, embeddium_version: embeddium_version
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) { expand replaceProperties + [project: project] }
+}
+
+tasks.named('jar', Jar).configure {
+    dependsOn tasks.named('compileJava')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from('LICENSE') { into 'META-INF' }
+    from(refmapFile) {
+        into ''
+    }
+    manifest { attributes([
+        'Specification-Title': mod_id,
+        'Specification-Vendor': mod_authors,
+        'Specification-Version': '1',
+        'Implementation-Title': project.name,
+        'Implementation-Version': project.jar.archiveVersion,
+        'Implementation-Vendor': mod_authors,
+        'MixinConfigs': 'compilium.mixins.json'
+    ]) }
+    finalizedBy 'reobfJar'
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 17 }
+tasks.named('test', Test).configure { useJUnitPlatform() }
+
+tasks.register('runJmh', JavaExec) {
+    dependsOn tasks.named('jmhClasses')
+    classpath = sourceSets.jmh.runtimeClasspath
+    mainClass = 'org.openjdk.jmh.Main'
+    def isQuick = project.findProperty('jmhQuick')?.toString()?.toBoolean() ?: false
+    def jmhOut = project.findProperty('jmhOut')?.toString() ?: 'build/jmh-results-dev12.json'
+    def jmhFilter = project.findProperty('jmhFilter')?.toString()
+    def baseArgs = isQuick
+        ? ['-wi', '2', '-i', '3', '-f', '1', '-prof', 'gc', '-tu', 'ns', '-bm', 'avgt']
+        : ['-wi', '5', '-i', '5', '-f', '3', '-w', '500ms', '-r', '500ms', '-prof', 'gc', '-tu', 'ns', '-bm', 'avgt', '-rf', 'json', '-rff', jmhOut]
+    if (jmhFilter) {
+        jmhFilter.split(',').each { baseArgs.add(it.trim()) }
+    }
+    args = baseArgs
+}
+
+tasks.register('runTraceLab', JavaExec) {
+    dependsOn tasks.named('devBenchmarkClasses')
+    classpath = sourceSets.devBenchmark.runtimeClasspath
+    mainClass = 'com.soumyajit.compilium.benchmark.AdaptiveTraceLab'
+}
+
+def dev10ClassesDir = layout.buildDirectory.dir('dev10-classes')
+
+tasks.register('compileHistoricalDev10', JavaCompile) {
+    description = 'Compiles the preserved historical dev.10 adaptive engine sources into build/dev10-classes.'
+    source = fileTree('src/historicalDev10/java') { include '**/*.java' }
+    classpath = sourceSets.main.compileClasspath
+    destinationDirectory = dev10ClassesDir
+    options.encoding = 'UTF-8'
+    options.release = 17
+    options.compilerArgs.add('-proc:none')
+}
+
+tasks.named('test', Test).configure {
+    dependsOn tasks.named('compileHistoricalDev10')
+    systemProperty 'compilium.dev10.classesDir', dev10ClassesDir.get().asFile.absolutePath
+}
+
+tasks.register('runFourPolicyReplay', JavaExec) {
+    dependsOn tasks.named('devBenchmarkClasses'), tasks.named('compileHistoricalDev10')
+    classpath = sourceSets.devBenchmark.runtimeClasspath
+    mainClass = 'com.soumyajit.compilium.benchmark.FourPolicyReplayLab'
+    systemProperty 'compilium.dev10.classesDir', dev10ClassesDir.get().asFile.absolutePath
+}
+
+tasks.register('verifyProductionJar') {
+    dependsOn tasks.named('reobfJar')
+    doLast {
+        def jarFile = tasks.named('jar', Jar).get().archiveFile.get().asFile
+        if (!jarFile.isFile()) throw new GradleException("Production JAR was not created: ${jarFile}")
+        def archive = new java.util.jar.JarFile(jarFile)
+        try {
+            def entries = archive.entries().collect { it.name }
+            if (entries.any { it.contains('neutralbenchmark') || it.startsWith('com/soumyajit/compilium/benchmark/') || it.startsWith('com/soumyajit/compilium/jmh/') || it.startsWith('org/openjdk/jmh/') }) {
+                throw new GradleException('Production JAR contains benchmark or JMH classes')
+            }
+            if (entries.any { it.startsWith('org/embeddedt/embeddium/') || it.startsWith('net/caffeinemc/mods/sodium/') || it.endsWith('.jar') }) {
+                throw new GradleException('Production JAR contains bundled mod classes or nested JARs')
+            }
+            def metadataEntry = archive.getJarEntry('META-INF/mods.toml')
+            def mixinsEntry = archive.getJarEntry('compilium.mixins.json')
+            if (metadataEntry == null || mixinsEntry == null) throw new GradleException('Production JAR missing mod metadata or mixin configuration')
+            def metadata = archive.getInputStream(metadataEntry).getText('UTF-8')
+            if (metadata.contains('${') || !metadata.contains('modId="embeddium"') ||
+                !(metadata =~ /(?s)modId="embeddium"\s+mandatory=true\s+versionRange="\[0\.3\.31,0\.4\)"\s+ordering="AFTER"\s+side="CLIENT"/).find()) {
+                throw new GradleException('Production JAR has unexpanded metadata or invalid Embeddium dependency')
+            }
+            def mixins = new groovy.json.JsonSlurper().parse(archive.getInputStream(mixinsEntry), 'UTF-8')
+            def declaredMixins = (mixins.mixins ?: []) + (mixins.client ?: []) + (mixins.server ?: [])
+            if (!declaredMixins.isEmpty() && (!mixins.refmap || archive.getJarEntry(mixins.refmap as String) == null)) {
+                throw new GradleException('Production JAR has mixin targets but is missing their refmap')
+            }
+            if (declaredMixins.contains('StringSplitterMixin')) {
+                def refmap = new groovy.json.JsonSlurper().parse(archive.getInputStream(archive.getJarEntry(mixins.refmap as String)), 'UTF-8')
+                def mappings = refmap.mappings?.get('com/soumyajit/compilium/mixin/StringSplitterMixin')
+                if (mappings?.get('widthProvider') != 'f_92333_:Lnet/minecraft/client/StringSplitter$WidthProvider;') {
+                    throw new GradleException('StringSplitter widthProvider accessor is missing its production field mapping')
+                }
+            }
+            if (declaredMixins.contains('ParticleEngineMixin')) {
+                def refmap = new groovy.json.JsonSlurper().parse(archive.getInputStream(archive.getJarEntry(mixins.refmap as String)), 'UTF-8')
+                def mappings = refmap.mappings?.get('com.soumyajit.compilium.mixin.ParticleEngineMixin') ?:
+                    refmap.mappings?.get('com/soumyajit/compilium/mixin/ParticleEngineMixin')
+                def expected = [tick: 'm_107388_', setLevel: 'm_107342_', createParticle: 'm_107370_']
+                if (!(mappings instanceof Map) || !expected.every { name, srg -> mappings.any { key, value -> (key == name || key.startsWith(name + '(')) && value instanceof String && value.contains(srg) } }) {
+                    throw new GradleException('ParticleEngine mixin refmap is missing required target mappings')
+                }
+            }
+            if (declaredMixins.contains('ParticleLightPositionMixin')) {
+                def refmap = new groovy.json.JsonSlurper().parse(archive.getInputStream(archive.getJarEntry(mixins.refmap as String)), 'UTF-8')
+                def mappings = refmap.mappings?.get('com/soumyajit/compilium/mixin/ParticleLightPositionMixin')
+                if (!(mappings instanceof Map) || !mappings.get('getLightColor')?.contains('m_6355_') ||
+                    !mappings.get('Lnet/minecraft/core/BlockPos;containing(DDD)Lnet/minecraft/core/BlockPos;')?.contains('m_274561_')) {
+                    throw new GradleException('Particle light position mixin refmap is missing required target mappings')
+                }
+            }
+            if (archive.manifest?.mainAttributes?.getValue('MixinConfigs') != 'compilium.mixins.json') {
+                throw new GradleException('Production JAR manifest is missing its mixin configuration')
+            }
+        } finally {
+            archive.close()
+        }
+        logger.lifecycle("Verified production JAR separation: ${jarFile.name}")
+    }
+}
+
+apply from: 'tools/production-mixin-verification.gradle'

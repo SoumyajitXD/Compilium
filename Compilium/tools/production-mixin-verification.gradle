@@ -1,0 +1,133 @@
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'org.ow2.asm:asm:9.9.1'; classpath 'org.ow2.asm:asm-tree:9.9.1' }
+}
+
+import groovy.json.JsonSlurper
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.Type
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.tree.ClassNode
+import org.objectweb.asm.tree.MethodInsnNode
+import java.util.jar.JarFile
+
+def vals = { a -> def r=[:]; if(a?.values) for(int i=0;i<a.values.size();i+=2) r[a.values[i]]=a.values[i+1]; r }
+def anns = { n -> (n.visibleAnnotations ?: []) + (n.invisibleAnnotations ?: []) }
+def annotation = { n, d -> anns(n).find { it.desc==d } }
+def node = { jar, name -> def e=jar.getJarEntry(name+'.class'); if(!e) return null; def n=new ClassNode(); jar.getInputStream(e).withCloseable { new ClassReader(it).accept(n,0) }; n }
+def member = { String s -> def owner=null; if(s.startsWith('L')) { int i=s.indexOf(';'); owner=s.substring(1,i); s=s.substring(i+1) }; int i=s.indexOf('('); if(i<0) i=s.indexOf(':'); [owner:owner,name:i<0?s:s.substring(0,i),desc:i<0?null:(s.charAt(i)==':'?s.substring(i+1):s.substring(i))] }
+tasks.register('verifyProductionMixinTargets') {
+ dependsOn tasks.named('reobfJar')
+ doLast {
+  def file=tasks.named('jar',Jar).get().archiveFile.get().asFile
+  def mc=new File(gradle.gradleUserHomeDir,"caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/${minecraft_version}-${forge_version}/forge-${minecraft_version}-${forge_version}-srg.jar")
+  if(!mc.isFile()) throw new GradleException("Missing Forge SRG artifact: ${mc}")
+  def jar=new JarFile(file), targetJar=new JarFile(mc)
+  try {
+   def json={ name -> def e=jar.getJarEntry(name); if(!e) throw new GradleException("Missing ${name}"); new JsonSlurper().parse(jar.getInputStream(e),'UTF-8') }
+   def cfg=json('compilium.mixins.json'), refs=json(cfg.refmap).mappings, errors=[]; int checks=0
+   def listed=(cfg.mixins?:[])+(cfg.client?:[])+(cfg.server?:[])
+   if (!cfg.package || !cfg.refmap || !cfg.required || !cfg.plugin) errors << 'Missing required mixin configuration fields'
+   if (listed.size() != listed.toSet().size()) errors << 'Duplicate mixin configuration entry'
+   def verify = { String fixture ->
+   boolean injected=false
+   if (cfg.plugin) {
+    String pluginInternal = cfg.plugin.replace('.', '/')
+    def pluginNode = node(jar, pluginInternal)
+    if (!pluginNode) { errors << "Missing mixin plugin ${pluginInternal}" }
+    else {
+     checks++
+     if (!(pluginNode.interfaces?.contains('org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin'))) {
+      errors << "Optional activation plugin does not implement IMixinConfigPlugin: ${pluginInternal}"
+     }
+     def onLoadMethod = pluginNode.methods.find { it.name == 'onLoad' && it.desc == '(Ljava/lang/String;)V' }
+     def shouldApplyMethod = pluginNode.methods.find { it.name == 'shouldApplyMixin' && it.desc == '(Ljava/lang/String;Ljava/lang/String;)Z' }
+     if (!onLoadMethod || !shouldApplyMethod) {
+      errors << "Optional activation plugin missing lifecycle methods: ${pluginInternal}"
+     } else {
+      def onLoadLdc = onLoadMethod.instructions.toArray().findAll { it.hasProperty('cst') }.collect { it.cst }
+      def shouldApplyLdc = shouldApplyMethod.instructions.toArray().findAll { it.hasProperty('cst') }.collect { it.cst }
+      boolean checksEntityCullingMod = onLoadLdc.contains('entityculling')
+      boolean gatesCullingMixin = shouldApplyLdc.contains('.EntityRendererCullingMixin')
+      boolean hasSuppressionReturn = shouldApplyMethod.instructions.toArray().any { it.opcode == Opcodes.ICONST_0 }
+      boolean hasActivationReturn = shouldApplyMethod.instructions.toArray().any { it.opcode == Opcodes.ICONST_1 }
+      if (fixture == 'optional-activation' && !injected) { gatesCullingMixin = false; injected = true }
+      checks += 4
+      if (!checksEntityCullingMod) errors << "Optional activation check failed: ${pluginInternal} does not detect entityculling"
+      if (!gatesCullingMixin) errors << "Optional activation check failed: ${pluginInternal} does not conditionally gate .EntityRendererCullingMixin"
+      if (!hasSuppressionReturn || !hasActivationReturn) errors << "Optional activation check failed: ${pluginInternal} lacks conditional true/false activation paths"
+     }
+    }
+   }
+   listed.each { shortName ->
+    String name=cfg.package.replace('.','/')+'/'+shortName; def mix=node(jar,name)
+    if(!mix) { errors<<"Missing ${name}"; return }
+    def a=annotation(mix,'Lorg/spongepowered/asm/mixin/Mixin;'); if(!a) { errors<<"Missing @Mixin ${name}"; return }
+    def cls=(vals(a).value?:[]).collect { ((Type)it).internalName }+(vals(a).targets?:[]).collect { it.replace('.','/') }
+    if(fixture=='missing-target' && !injected) { cls=['invalid/fixture/MissingTarget']; injected=true }
+    if(cls.size()!=1) { errors<<"Unsupported target count in ${name}"; return }
+    def t=node(targetJar,cls[0]); if(!t) { errors<<"Missing target ${cls[0]}"; return }; def map=refs[name]?:refs[name.replace('/','.') ]?:[:]
+    mix.fields.each { f -> if(annotation(f,'Lorg/spongepowered/asm/mixin/Shadow;')) { checks++; if(!t.fields.any { it.name==f.name && it.desc==f.desc }) errors<<"Missing shadow ${name}.${f.name}:${f.desc}" } }
+    mix.methods.each { m ->
+     def access=annotation(m,'Lorg/spongepowered/asm/mixin/gen/Accessor;'), invoke=annotation(m,'Lorg/spongepowered/asm/mixin/gen/Invoker;')
+     if(access && fixture=='invalid-accessor' && !injected) { m.desc='(I)I'; injected=true }
+     if(access) {
+      def signature=Type.getMethodType(m.desc)
+      if (!((signature.returnType.sort==Type.VOID && signature.argumentTypes.size()==1) || (signature.returnType.sort!=Type.VOID && signature.argumentTypes.size()==0))) errors<<"Invalid accessor signature ${name}.${m.name}${m.desc}"
+      checks++
+     }
+     if(access||invoke) { def v=vals(access?:invoke); String key=v.value; String mapped=map[key]; if(access && fixture=='bad-field-mapping' && !injected && mapped) { mapped='invalid_fixture_field'; injected=true }; if(!mapped && v.remap!=false) errors<<"Missing accessor mapping ${name}.${key}"; else { def p=member(mapped?:key); checks++; if(access) { def mt=Type.getMethodType(m.desc); def d=mt.returnType.sort==Type.VOID ? (mt.argumentTypes.size()==1?mt.argumentTypes[0].descriptor:null):mt.returnType.descriptor; if(!t.fields.any { it.name==p.name && it.desc==d && (!p.desc||p.desc==d) }) errors<<"Missing accessor field ${name}.${mapped}" } else if(!t.methods.any { it.name==p.name && it.desc==m.desc && (!p.desc||p.desc==m.desc) }) errors<<"Missing invoker ${name}.${mapped}" } }
+     if(annotation(m,'Lorg/spongepowered/asm/mixin/Shadow;')) { checks++; if(!t.methods.any { it.name==m.name&&it.desc==m.desc }) errors<<"Missing shadow method ${name}.${m.name}${m.desc}" }
+     anns(m).findAll { it.desc.startsWith('Lorg/spongepowered/asm/mixin/injection/') }.each { inj ->
+      def kind=inj.desc.tokenize('/').last().replace(';',''), v=vals(inj)
+      if(!(kind in ['Inject','Redirect','ModifyArg','ModifyVariable','ModifyConstant'])) { errors<<"Unsupported injector ${kind} ${name}.${m.name}"; return }
+      if(v.slice) { errors<<"Unsupported slice ${name}.${m.name}"; return }
+      (v.method?:[]).each { raw ->
+       String mapped=map[raw]
+       if(fixture=='missing-refmap' && !injected && v.remap!=false) { mapped=null; injected=true }
+       if(fixture=='bad-descriptor' && !injected && mapped) { mapped=member(mapped).name+'(Z)V'; injected=true }
+       if(!mapped&&v.remap!=false) { errors<<"Missing method mapping ${name}.${raw}"; return }
+       def p=member(mapped?:raw); def ms=t.methods.findAll { it.name==p.name&&(!p.desc||it.desc==p.desc) }; checks++
+       if(ms.size()!=1) { errors<<"Target ${name}.${mapped?:raw} resolved ${ms.size()} methods"; return }
+       if(kind=='Inject') {
+        def handler=Type.getMethodType(m.desc), target=Type.getMethodType(ms[0].desc)
+        if(fixture=='bad-callback' && !injected) { handler=Type.getMethodType('()V'); injected=true }
+        def args=handler.argumentTypes.toList(), targetArgs=target.argumentTypes.toList()
+        String callback=target.returnType.sort==Type.VOID ? 'Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;' : 'Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;'
+        if(handler.returnType.sort!=Type.VOID || args.empty || args.last().descriptor!=callback || !(args.dropRight(1).empty || args.dropRight(1)==targetArgs)) errors<<"Invalid callback signature ${name}.${m.name}${m.desc} for ${ms[0].desc}"
+        checks++
+       }
+       def at=v.at instanceof List?v.at:(v.at?[v.at]:[])
+       at.each { point ->
+        def x=vals(point)
+        if(x.value in ['RETURN','TAIL']) {
+         int count=ms[0].instructions.toArray().count { it.opcode>=Opcodes.IRETURN && it.opcode<=Opcodes.RETURN }
+         if(x.value=='TAIL' && count>0) count=1
+         if(count==0 || (x.ordinal!=null && x.ordinal>=count)) errors<<"Missing ${x.value} instruction ${name}.${m.name} ordinal ${x.ordinal}"
+         checks++
+        }
+       }
+       at.each { point -> def x=vals(point); if(x.value in ['HEAD','RETURN','TAIL']) return; if(x.value!='INVOKE') { errors<<"Unsupported @At ${x.value} ${name}.${m.name}"; return }; String dest=map[x.target]?:x.target; if(fixture=='missing-invocation' && !injected) { dest='Linvalid/fixture/Missing;missing()V'; injected=true }; if(fixture=='bad-ordinal' && !injected) { x.ordinal=100000; injected=true }; def q=member(dest); def matches=ms[0].instructions.toArray().findAll { it instanceof MethodInsnNode && it.owner==q.owner && it.name==q.name && it.desc==q.desc }; checks++; if(matches.empty || (x.ordinal!=null && x.ordinal>=0 && matches.size()<=x.ordinal)) errors<<"Missing invocation ${name}.${dest} ordinal ${x.ordinal}" }
+       if(kind=='ModifyConstant') { def cs=v.constant instanceof List?v.constant:[v.constant]; cs.each { c -> def cv=vals(c); if(!cv.containsKey('intValue')) errors<<"Unsupported constant ${name}.${m.name}"; else { int n=cv.intValue; def ins=ms[0].instructions.toArray(); checks++; if(!ins.any { (it.hasProperty('cst')&&it.cst==n)||(it.hasProperty('operand')&&it.operand==n)||(n>=-1&&n<=5&&it.opcode==3+n) }) errors<<"Missing constant ${n} ${name}.${m.name}" } } }
+      }
+     }
+    }
+   }
+   if(fixture && !injected) errors<<"Fixture was not applied: ${fixture}"
+   }
+   verify(null)
+   if(errors) throw new GradleException('Production mixin static verification failed:\n - '+errors.join('\n - '))
+   logger.lifecycle("Static production mixin verification passed: ${listed.size()} mixins, ${checks} checks. This is not mixin application or runtime validation.")
+   def fixtures=['missing-target':'Missing target ', 'invalid-accessor':'Invalid accessor signature ', 'missing-refmap':'Missing method mapping ', 'bad-descriptor':' resolved 0 methods', 'bad-callback':'Invalid callback signature ', 'bad-field-mapping':'Missing accessor field ', 'missing-invocation':'Missing invocation ', 'bad-ordinal':'Missing invocation ', 'optional-activation':'Optional activation ']
+   fixtures.each { fixture, expected ->
+    errors.clear()
+    verify(fixture)
+    if(!errors.any { it.contains(expected) }) throw new GradleException("Negative fixture ${fixture} did not produce ${expected}: ${errors}")
+   }
+   logger.lifecycle("Static verifier rejected ${fixtures.size()} isolated in-memory negative fixtures for their expected reasons.")
+  } finally { jar.close(); targetJar.close() }
+ }
+}
+tasks.named('verifyProductionJar').configure { dependsOn tasks.named('verifyProductionMixinTargets') }
+
+tasks.named('build').configure { dependsOn tasks.named('verifyProductionMixinTargets') }

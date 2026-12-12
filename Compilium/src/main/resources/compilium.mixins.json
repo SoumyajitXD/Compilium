@@ -1,0 +1,28 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.soumyajit.compilium.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "compilium.refmap.json",
+  "plugin": "com.soumyajit.compilium.mixin.CompiliumMixinPlugin",
+  "client": [
+    "ParticleEngineMixin",
+    "ParticleEngineRenderMixin",
+    "ParticleProviderCacheMixin",
+    "FrustumAccessor",
+    "EntityRendererCullingMixin",
+    "EntityNameTagMixin",
+    "EntityRenderDispatcherShadowMixin",
+    "EntityRenderDispatcherDistanceMixin",
+    "LevelRendererAdaptiveMixin",
+    "BlockEntityRendererDistanceMixin",
+    "FontWidthMixin",
+    "FontManagerRenameMixin",
+    "StringSplitterMixin",
+    "TextureAtlasAnimationMixin",
+    "ClientLevelAnimateTickMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

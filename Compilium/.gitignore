@@ -1,0 +1,50 @@
+# eclipse
+bin
+*.launch
+.settings
+.metadata
+.classpath
+.project
+
+# idea
+out
+*.ipr
+*.iws
+*.iml
+.idea
+
+# gradle
+build
+.gradle
+genesis-renderer/build/
+genesis-renderer/.gradle/
+genesis-renderer/buildSrc/build/
+genesis-renderer/buildSrc/.gradle/
+neutral-benchmark-recorder/build/
+neutral-benchmark-recorder/.gradle/
+
+# Restricted Mojang mappings (retrieved into build/ at build time)
+**/embeddium_mappings_*.txt
+
+# other
+eclipse
+run
+run-benchmark-client
+run-benchmark-singleplayer
+run-benchmark-server
+profiling
+benchmarks\results
+SemiliarMods/
+
+# Files from Forge MDK
+forge*changelog.txt
+
+# Local runtime, captures, and generated files
+/validation/
+/logs/
+/benchmark_summary_*.json
+*.log
+__pycache__/
+*.py[cod]
+.env
+.env.*

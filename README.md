@@ -18,9 +18,9 @@ Compilium aims to stay focused. Features should justify their own cost, avoid un
 
 ## Licence
 
-Licensed under the **Apache License 2.0**.
+Original Compilium code is licensed under the **Apache License 2.0** (Copyright © 2026 Soumyajit Biswas; see [`LICENSE`](LICENSE)).
 
-Copyright © 2026 Soumyajit Biswas.
+The integrated renderer under [`Compilium/genesis-renderer`](Compilium/genesis-renderer) incorporates **Embeddium**-, **Rubidium**-, and **Sodium**-derived components licensed under **LGPL-3.0-only**, alongside other third-party components under MIT, BSD-3-Clause, and Apache-2.0 licenses. See [`Compilium/LICENSING.md`](Compilium/LICENSING.md) and [`Compilium/THIRD_PARTY_NOTICES.md`](Compilium/THIRD_PARTY_NOTICES.md) for exact licensing boundaries and notices.
 
 ## Disclaimer
 
