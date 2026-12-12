@@ -1,0 +1,2 @@
+c20c4729c111910285a27e5bb9c89eff217c6a04e4eab97877cc59d929edff23  compilium-1.0.0.jar
+f55b38db7ac2370202e0729227d202d5e73752ecba424dea9e6aadf0205dab4c  source/compilium-1.0.0-source.zip
