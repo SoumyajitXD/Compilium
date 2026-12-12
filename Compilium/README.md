@@ -46,10 +46,14 @@ Pop-Location
 
 > **Note on Forge versions:** The root project targets Forge `47.4.29` (ForgeGradle `6.0.54`, Gradle `8.8`), while `genesis-renderer/` retains upstream Embeddium's pinned Forge `47.3.0` (ModDevGradle LegacyForge `2.0.63-beta`, Gradle `8.10`). Both target `forge_version_range=[47,)` on Minecraft `1.20.1` with Java 17.
 
+- **Build & Recombination Guide:** See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md) for full details on Java 17 requirements, pinned Mojang mapping verification, and modifying/recombining the `LGPL-3.0-only` renderer.
+
 ## Licensing Summary
+
+Compilium is distributed under the **`Apache-2.0 AND LGPL-3.0-only`** licensing framework:
 
 - **Original Compilium code**: `Apache-2.0` (Copyright © 2026 Soumyajit Biswas).
 - **Integrated Embeddium/Sodium/Rubidium renderer**: `LGPL-3.0-only`.
 - **Additional third-party components**: MIT (Reese's Sodium Options, MixinExtras Forge 0.3.5), BSD-3-Clause (ASM `ClassConstantPoolParser`), Apache-2.0 + CERN notice (`MergeSort`), Apache-2.0 (`ShaderWorkarounds`).
 
-See [LICENSING.md](LICENSING.md) for full details.
+See [LICENSING.md](LICENSING.md) (Compilium Open Source License Notice), [NOTICE](NOTICE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [MODIFICATIONS.md](MODIFICATIONS.md), [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md), and [LICENSES/](LICENSES/) for full details.
