@@ -1,19 +1,22 @@
 <div align="center">
 
-<img src="Branding/V1.0.0/compilium-github-hero.jpg" alt="Compilium V1.0.0 — AI Powered Optimizations" width="100%">
+<img src="Assets/02-Project-Banners/Compilium-GitHub-Header.jpg" alt="Compilium — intelligent Minecraft performance optimization" width="100%">
 
 # Compilium
 
 **Intelligent optimization. Efficient rendering. Smoother gameplay.**
 
-![Version](https://img.shields.io/badge/Version-1.0.0-22c55e?style=flat-square)
+![Published release](https://img.shields.io/badge/Published-1.0.0-22c55e?style=flat-square)
+![Upcoming update](https://img.shields.io/badge/Upcoming-1.0.2-6366f1?style=flat-square)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-568b3e?style=flat-square)
 ![Forge](https://img.shields.io/badge/Modloader-Forge-d49b50?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-17-e76f00?style=flat-square)
 ![Environment](https://img.shields.io/badge/Environment-Client-2563eb?style=flat-square)
 ![License](https://img.shields.io/badge/License-Apache_2.0_%2B_LGPL_3.0-64748b?style=flat-square)
 
-[**Download V1.0.0**](https://github.com/SoumyajitXD/Compilium/raw/Forge1.20.1/Releases/compilium-1.0.0.jar) · [Source code](Compilium/) · [Report an issue](https://github.com/SoumyajitXD/Compilium/issues) · [Licensing](Compilium/LICENSING.md)
+[**Download published V1.0.0**](https://github.com/SoumyajitXD/Compilium/raw/Forge1.20.1/Releases/compilium-1.0.0.jar) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/compilium) · [Source code](Compilium/) · [Report an issue](https://github.com/SoumyajitXD/Compilium/issues) · [Licensing](Compilium/LICENSING.md)
+
+<img src="Assets/01-Core-Identity/Compilium-Logo-Minimal.jpg" alt="New Compilium minimal logo" width="120">
 
 </div>
 
@@ -27,7 +30,7 @@ Rather than chasing maximum FPS alone, Compilium is designed to improve the effi
 
 ## Smart AI — adaptive performance engine
 
-![Compilium adaptive optimization — conceptual illustration](Branding/V1.0.0/compilium-adaptive-optimization.jpg)
+![Compilium adaptive engine — conceptual illustration](Assets/03-Feature-Cards/Compilium-Feature-Adaptive-Engine.jpg)
 
 Minecraft's rendering workload changes constantly. Compilium's Smart AI engine uses gameplay context, performance observations and feedback to guide configurable optimization decisions.
 
@@ -39,7 +42,7 @@ Smart AI uses lightweight, local adaptive decision-making, including contextual 
 
 ## One engine. Two approaches.
 
-![Compilium performance engine — conceptual illustration](Branding/V1.0.0/compilium-performance-engine.jpg)
+![Compilium rendering engine — conceptual illustration](Assets/03-Feature-Cards/Compilium-Feature-Rendering.jpg)
 
 | Core optimization | Adaptive optimization |
 | --- | --- |
@@ -53,7 +56,7 @@ Core optimizations aim to preserve existing visual behavior. Adaptive optimizati
 
 ## Your hardware. Your settings.
 
-![Compilium configuration interface — conceptual illustration](Branding/V1.0.0/compilium-configuration-interface.jpg)
+![Compilium customization — conceptual illustration](Assets/03-Feature-Cards/Compilium-Feature-Customization.jpg)
 
 Compilium integrates advanced video settings with a dedicated dashboard for managing its performance systems.
 
@@ -65,7 +68,39 @@ Compilium integrates advanced video settings with a dedicated dashboard for mana
 
 Access the dashboard through **Options → Video Settings → Open Dashboard**.
 
-> Branding illustrations are conceptual artwork, not in-game screenshots or measured benchmark results.
+> Feature illustrations are conceptual artwork, not in-game screenshots or measured benchmark results.
+
+## V1.0.2 — intelligence refined, identity refreshed
+
+![Performance and efficiency](Assets/04-Description-Sections/Compilium-Section-Performance.jpg)
+
+**V1.0.2 is the upcoming cumulative update following published V1.0.0.** It brings together improvements developed during the unreleased V1.0.1 cycle and a refreshed identity. The release artifact is **not yet available in this repository's Releases directory**.
+
+### Adaptive intelligence improvements
+
+- Improved observation collection under very low frame rates, including 5–10 FPS, using bounded collection windows and a fixed valid-observation requirement.
+- Reduced CAIE allocation and feature-extraction overhead.
+- Aligned bottleneck classification and observation analysis with the user's configured FPS target.
+- Scaled activity thresholds to elapsed observation time for more consistent workload classification.
+- Refined adaptive runtime interruption, suspension, recovery, and warm-up behavior.
+- Improved handling of prolonged frame stalls and expired observation evidence.
+
+### Updated visual identity
+
+![Compilium visual identity](Assets/01-Core-Identity/Compilium-Brand-Lockup.jpg)
+
+The updated identity features the [minimal Compilium logo](Assets/01-Core-Identity/Compilium-Logo-Minimal.jpg) and new [project banners, feature artwork, and promotional assets](Assets/).
+
+### Validation and release status
+
+The V1.0.1 development foundation has undergone offline validation and developer-led manual gameplay testing, including gameplay with and without shaders and demanding workloads. **The final V1.0.2 binary and its in-game logo integration require separate verification before publication.** No fixed FPS increase is promised.
+
+## Feature highlights
+
+| Rendering | Local intelligence | Diagnostics | Customization |
+| --- | --- | --- | --- |
+| ![Rendering](Assets/03-Feature-Cards/Compilium-Feature-Rendering.jpg) | ![Intelligence](Assets/03-Feature-Cards/Compilium-Feature-Local-Intelligence.jpg) | ![Performance HUD](Assets/03-Feature-Cards/Compilium-Feature-Performance-HUD.jpg) | ![Customization](Assets/03-Feature-Cards/Compilium-Feature-Customization.jpg) |
+| Integrated renderer and graphics controls | Observation-driven adaptive policies | FPS and frame-time diagnostics | Profiles, presets, and safeguards |
 
 ## Compatibility & requirements
 
@@ -91,9 +126,9 @@ Compatibility with other optimization mods, shaders and modpacks may vary. Dedic
 4. Place the JAR in your Minecraft instance's `mods` folder.
 5. Launch Minecraft and configure Compilium through Video Settings.
 
-**Updating from RC.2?** Remove the old JAR before installing V1.0.0; do not leave both files in the same instance.
+**Upgrading?** Remove the previous Compilium JAR before installing a newer version; do not leave multiple Compilium versions in the same instance.
 
-## V1.0.0 — the first stable version
+## V1.0.0 — first published stable release
 
 The finalized V1.0.0 binary is available in the [Releases directory](Releases/). The project is no longer in its early-development-only phase.
 
@@ -126,7 +161,8 @@ The complete published source tree is located in [`Compilium/`](Compilium/).
 | [`Compilium/neutral-benchmark-recorder/`](Compilium/neutral-benchmark-recorder/) | Separate workload and recording tools |
 | [`Compilium/scripts/`](Compilium/scripts/) | Offline validation utilities |
 | [`Compilium/docs/`](Compilium/docs/) | Technical documentation |
-| [`Branding/V1.0.0/`](Branding/V1.0.0/) | Release artwork |
+| [`Assets/`](Assets/) | New identity, banners, feature cards, marketing materials and wallpapers |
+| [`Branding/V1.0.0/`](Branding/V1.0.0/) | Historical V1.0.0 artwork |
 
 Use **JDK 17** and the supplied Gradle wrapper. An initial build requires network access to retrieve dependencies and official mappings.
 
@@ -172,6 +208,6 @@ Found a crash, compatibility problem or unexpected performance behavior? [Open a
 
 *Intelligent by design. Performance by purpose.*
 
-[Compilium V1.0.0](Releases/) · [Source code](Compilium/) · [SoumyajitXD](https://github.com/SoumyajitXD)
+[Published releases](Releases/) · [New assets](Assets/) · [Source code](Compilium/) · [SoumyajitXD](https://github.com/SoumyajitXD)
 
 </div>
