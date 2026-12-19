@@ -47,14 +47,14 @@ public final class ConfigMigration {
         defaults.put("general.profile", "BALANCED");
         defaults.put("general.overlay", false);
 
-        defaults.put("optimization.skipEmptyParticleBuckets", false);
-        defaults.put("optimization.particleProviderCache", false);
-        defaults.put("optimization.entityCullingNoAlloc", false);
-        defaults.put("optimization.blockEntityDistanceNoAlloc", false);
-        defaults.put("optimization.fontWidthCache", false);
-        defaults.put("optimization.stringSplitterWidthNoAlloc", false);
-        defaults.put("optimization.stringSplitterExtendedNoAlloc", false);
-        defaults.put("optimization.entityNameTagNoAlloc", false);
+        defaults.put("optimization.skipEmptyParticleBuckets", true);
+        defaults.put("optimization.particleProviderCache", true);
+        defaults.put("optimization.entityCullingNoAlloc", true);
+        defaults.put("optimization.blockEntityDistanceNoAlloc", true);
+        defaults.put("optimization.fontWidthCache", true);
+        defaults.put("optimization.stringSplitterWidthNoAlloc", true);
+        defaults.put("optimization.stringSplitterExtendedNoAlloc", true);
+        defaults.put("optimization.entityNameTagNoAlloc", true);
 
         defaults.put("adaptive.enabled", false);
         defaults.put("adaptive.targetFps", 60);

@@ -188,14 +188,12 @@ public final class CompiliumConfigScreen extends Screen {
                             }
                         })));
                 out.add(entry("adaptive.targetFps", "Target FPS",
-                        "Adaptive controller frame-rate target (20-240 FPS).",
+                        "Adaptive controller frame-rate target (20-240 FPS; preserves Performance Profile).",
                         y -> button(y, Component.literal("Target FPS: " + getInt("adaptive.targetFps")),
-                                "Adaptive controller frame-rate target.", () -> {
+                                "Adaptive controller frame-rate target (preserves Performance Profile).", () -> {
                                     if (session == null) return;
                                     int current = session.getInt("adaptive.targetFps");
                                     int next = current >= 240 ? 20 : Math.min(240, current + 5);
-                                    PerformanceProfile matched = PerformanceProfile.forTarget(next);
-                                    session.set("general.profile", matched.name());
                                     session.set("adaptive.targetFps", next);
                                 })));
                 out.add(toggleEntry("extras.fpsOverlayEnabled", "FPS & Frame-Time Overlay",
@@ -244,6 +242,17 @@ public final class CompiliumConfigScreen extends Screen {
                 out.add(intEntry("rendering.cosmeticParticleBudget", "Cosmetic Particle Budget", 32, 0, 4096));
             }
             case 2 -> { // Performance
+                out.add(entry("optimization.recommended", "Enable Recommended Optimizations",
+                        "Stage all compatible, quality-preserving core optimizations (use Apply to save or Cancel to discard).",
+                        y -> button(y, Component.literal("Enable Recommended Optimizations"),
+                                "Enable compatible, quality-preserving core optimizations without altering visual quality.", () -> {
+                                    if (session == null) return;
+                                    var res = CompiliumConfigService.stageRecommendedOptimizations(
+                                            session, CompiliumClient.captureEnvironment());
+                                    status = "Staged " + res.enabledKeys().size() + " optimizations ("
+                                            + res.compatibilityRestrictedKeys().size() + " compat-restricted). Click Apply to save.";
+                                    statusColor = 0x77EE88;
+                                })));
                 out.add(toggleEntry("optimization.skipEmptyParticleBuckets", "Skip Empty Particle Buckets", null));
                 out.add(toggleEntry("optimization.particleProviderCache", "Particle Provider Cache", null));
                 out.add(toggleEntry("optimization.entityCullingNoAlloc", "Entity Culling (No-Alloc)", null));

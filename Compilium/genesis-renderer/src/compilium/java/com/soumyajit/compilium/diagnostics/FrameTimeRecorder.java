@@ -138,29 +138,14 @@ public final class FrameTimeRecorder {
         }
         long cutoffNanos = nowNanos - (seconds * 1_000_000_000L);
         int oldest = (next - count + samples.length) % samples.length;
-        int matchedStart = -1;
-        int matchedCount = 0;
-        for (int i = 0; i < count; i++) {
-            int idx = (oldest + i) % samples.length;
-            if (timestampsNanos[idx] >= cutoffNanos) {
-                matchedStart = idx;
-                matchedCount = count - i;
-                break;
-            }
+        // Accepted endpoints are chronological even when the physical ring wraps.
+        int lo = 0, hi = count;
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (timestampsNanos[(oldest + mid) % samples.length] - cutoffNanos < 0) lo = mid + 1;
+            else hi = mid;
         }
-        if (matchedCount <= 0) {
-            return 0;
-        }
-        int toCopy = Math.min(matchedCount, dest.length);
-        int skip = matchedCount - toCopy;
-        int start = (matchedStart + skip) % samples.length;
-        int firstPart = Math.min(toCopy, samples.length - start);
-        System.arraycopy(samples, start, dest, 0, firstPart);
-        int remaining = toCopy - firstPart;
-        if (remaining > 0) {
-            System.arraycopy(samples, 0, dest, firstPart, remaining);
-        }
-        return toCopy;
+        return copyRecent(count - lo, dest);
     }
 
     public double[] snapshot() {

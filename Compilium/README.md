@@ -1,13 +1,15 @@
-# Compilium V1.0.0 (Minecraft Forge 1.20.1)
+# Compilium 1.0.1 development sources (Minecraft Forge 1.20.1)
 
 **Compilium** is a client-side performance optimization mod for Minecraft Java Edition 1.20.1 (Forge). It combines Compilium's adaptive optimization, frame-pacing, configuration transaction, compatibility, and diagnostics subsystems with an integrated, modified **Embeddium**-derived renderer (`genesis-renderer/`).
+
+The development sources include configurable core optimizations, CAIE, performance telemetry and graphics controls. The integrated reobfuscated renderer JAR provides Embeddium/Rubidium compatibility metadata and should replace overlapping renderer replacements. Final runtime approval requires developer testing of the exact release artifact.
 
 > **Upstream Attribution:** The integrated renderer under `genesis-renderer/` is derived from [Embeddium](https://github.com/FiniteReality/embeddium) (branch `20.1/forge`, revision `dee0ebde6aea8b158613cd3b8ea5cdf0c1f6a9bf`), which itself derives from Rubidium and Sodium. See [LICENSING.md](LICENSING.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md), and [MODIFICATIONS.md](MODIFICATIONS.md).
 
 ## Repository Layout
 
 - `src/` — Core Compilium modules, unit/regression tests, JMH benchmarks, and preserved `historicalDev10` regression sources.
-- `genesis-renderer/` — Integrated Embeddium-derived renderer (`LGPL-3.0-only`) combined with `src/compilium/` (`Apache-2.0`) to produce the combined `compilium-1.0.0.jar`.
+- `genesis-renderer/` — Integrated Embeddium-derived renderer (`LGPL-3.0-only`) combined with `src/compilium/` (`Apache-2.0`) to produce the combined `compilium-1.0.1.jar`.
 - `neutral-benchmark-recorder/` — Separate Forge workload-driving/recording subproject with no dependency on Compilium production packages.
 - `scripts/` — Offline qualification and contract-audit utilities.
 - `docs/` — Architecture, compatibility, provenance, and licensing documentation.

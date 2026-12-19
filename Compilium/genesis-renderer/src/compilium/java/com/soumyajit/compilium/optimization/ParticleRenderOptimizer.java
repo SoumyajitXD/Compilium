@@ -1,5 +1,6 @@
 package com.soumyajit.compilium.optimization;
 
+import com.soumyajit.compilium.diagnostics.RenderHotspotCounters;
 import net.minecraft.client.particle.ParticleRenderType;
 
 import java.util.Collection;
@@ -55,10 +56,12 @@ public final class ParticleRenderOptimizer {
         bucketsEvaluated++;
         if (bucket == null) {
             emptyBucketsSkipped++;
+            RenderHotspotCounters.recordParticleBucketSkipped();
             return true;
         }
         if (bucket instanceof Collection<?> collection && collection.isEmpty()) {
             emptyBucketsSkipped++;
+            RenderHotspotCounters.recordParticleBucketSkipped();
             return true;
         }
         return false;

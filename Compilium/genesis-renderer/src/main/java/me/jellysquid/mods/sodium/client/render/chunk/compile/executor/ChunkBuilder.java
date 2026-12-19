@@ -1,5 +1,6 @@
 package me.jellysquid.mods.sodium.client.render.chunk.compile.executor;
 
+import com.soumyajit.compilium.diagnostics.RenderHotspotCounters;
 import me.jellysquid.mods.sodium.client.SodiumClientMod;
 import me.jellysquid.mods.sodium.client.compat.forge.ForgeBlockRenderer;
 import me.jellysquid.mods.sodium.client.render.chunk.compile.ChunkBuildContext;
@@ -223,6 +224,7 @@ public class ChunkBuilder {
                 ChunkBuilder.this.busyThreadCount.getAndIncrement();
 
                 try {
+                    RenderHotspotCounters.recordChunkMeshBuild();
                     job.execute(this.context);
                 } finally {
                     this.context.cleanup();

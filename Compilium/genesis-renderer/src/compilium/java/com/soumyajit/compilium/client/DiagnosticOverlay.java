@@ -198,20 +198,23 @@ public final class DiagnosticOverlay {
         }
 
         String adaptiveLine = "";
+        String bottleneckLine = "";
         String optLine = "";
-        if (PerformanceHudConfig.Mode.parse(snap.hudMode()) == PerformanceHudConfig.Mode.ADVANCED) {
+        if (hudMode == PerformanceHudConfig.Mode.ADVANCED) {
             if (snap.hudShowAdaptiveStatus()) {
-                CompiliumClient.DiagnosticSnapshot diag = CompiliumClient.diagnosticSnapshot();
-                String active = diag.activeActions().isEmpty() ? "none" : String.join(",", diag.activeActions());
-                adaptiveLine = String.format(Locale.ROOT, "CAIE: %s | %s", diag.controllerState(), active);
+                adaptiveLine = CompiliumClient.caieHudLine();
+                bottleneckLine = CompiliumClient.bottleneckHudLine();
             }
             if (snap.hudShowOptimizations()) {
-                optLine = "Core options: " + CompiliumClient.activeOptimizationCount() + "/8 configured";
+                optLine = CompiliumClient.coreOptionsSummary();
             }
         }
+        String captureLine = CompiliumClient.isBenchmarkCaptureActive() ? CompiliumClient.benchmarkCaptureStatusLine() : "";
 
         double fps = recorder == null ? Double.NaN : recorder.windowedFps(now, 1_000_000_000L);
-        cachedHud = PerformanceHudFormatter.format(snap, summary, fps, adaptiveLine, optLine);
+        String gpuLine = PerformanceHudFormatter.showsGpuMetric(snap) ? LwjglGpuTimerTelemetry.hudLine(now) : "";
+        cachedHud = PerformanceHudFormatter.format(snap, summary, fps, adaptiveLine, optLine,
+                gpuLine, bottleneckLine, captureLine);
 
         if (fullDiagnostics) {
             controllerLine = String.join(" | ", CompiliumClient.activeModuleIds());

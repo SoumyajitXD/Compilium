@@ -131,6 +131,12 @@ public final class FeaturePipeline {
         this.scratch = new double[capacity];
     }
 
+    /** Keep the published view valid until the next extraction. */
+    public void beginWindow() {
+        head = count = 0;
+        emaInitialized = false;
+    }
+
     public boolean recordFrame(double frameMs) {
         if (!Double.isFinite(frameMs) || frameMs <= 0.0 || frameMs > 10_000.0) {
             return false;
@@ -259,12 +265,7 @@ public final class FeaturePipeline {
         double p95 = scratch[Math.min(count - 1, (int) Math.floor(0.95 * (count - 1)))];
         double p99 = scratch[Math.min(count - 1, (int) Math.floor(0.99 * (count - 1)))];
 
-        // Compute Median Absolute Deviation (MAD) in-place using scratch.
-        for (int i = 0; i < count; i++) {
-            scratch[i] = Math.abs(scratch[i] - median);
-        }
-        Arrays.sort(scratch, 0, count);
-        double mad = scratch[count / 2];
+        double mad = medianAbsoluteDeviation(scratch, count, median);
 
         double trend = emaInitialized ? (emaMean - emaPrev) : 0.0;
         double stutterRate = (double) stutters / count;
@@ -299,6 +300,26 @@ public final class FeaturePipeline {
         mutableView.gcDelta = gcDelta;
         mutableView.shadersActive = shadersActive;
         mutableView.confidence = conf;
+    }
+
+    private static double medianAbsoluteDeviation(double[] sorted, int size, double median) {
+        // Deviations increase moving out from the median in either direction.
+        // Merge just far enough to read the same upper median as a full second sort.
+        int left = size / 2 - 1;
+        int right = size / 2;
+        double deviation = 0.0;
+        for (int rank = 0; rank <= size / 2; rank++) {
+            double lower = left >= 0 ? median - sorted[left] : Double.POSITIVE_INFINITY;
+            double upper = right < size ? sorted[right] - median : Double.POSITIVE_INFINITY;
+            if (lower < upper) {
+                deviation = lower;
+                left--;
+            } else {
+                deviation = upper;
+                right++;
+            }
+        }
+        return deviation;
     }
 
     public void reset() {

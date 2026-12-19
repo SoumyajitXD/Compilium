@@ -10,6 +10,8 @@ import java.util.Objects;
 
 /** Single-thread-confined experimental controller. Window times are CPU render intervals, not GPU timings. */
 public final class AdaptiveController {
+    public static final int MIN_WINDOW_SAMPLES = 60;
+
     public interface Action {
         String id();
         /** Must include explicit user permission and current capability checks. */
@@ -23,6 +25,8 @@ public final class AdaptiveController {
         default double switchingCost() { return 0.05; }
         default int levelRank() { return 1; }
         default boolean isQualityReducing() { return qualityCost() > 0.0; }
+        /** Returns relevance in [0, 1] for the given context features and classified bottleneck. 0 skips the action. */
+        default double contextRelevance(double[] features, WorkloadClassifier.Kind bottleneck) { return 1.0; }
     }
 
     public record ActionEvidence(
@@ -76,8 +80,8 @@ public final class AdaptiveController {
         }
 
         public boolean valid() {
-            return context != null && context.matches("[A-Za-z0-9_.-]{1,64}") &&
-                    Double.isFinite(frameMs) && frameMs > 0 && frameMs <= 10000 && samples >= 60 &&
+            return validId(context) &&
+                    Double.isFinite(frameMs) && frameMs > 0 && frameMs <= 10000 && samples >= MIN_WINDOW_SAMPLES &&
                     endNanos > startNanos && endNanos - startNanos >= 1_000_000_000L &&
                     Double.isFinite(motionWeight) && motionWeight > 0.0 &&
                     !gc && !transition && !limited;
@@ -121,13 +125,39 @@ public final class AdaptiveController {
     private final Map<String, Double> latestEstimatedBenefits = new LinkedHashMap<>();
     private final Map<String, Long> actionAppliedAtNanos = new LinkedHashMap<>();
     private final Map<String, Long> actionCooldownUntilNanos = new LinkedHashMap<>();
+    private final Map<String, Integer> actionRollbackCounts = new LinkedHashMap<>();
     private final ContextualBanditPolicy bandit = new ContextualBanditPolicy();
     private FrameForecaster forecaster;
+    private WorkloadClassifier.Kind currentBottleneck = WorkloadClassifier.Kind.UNKNOWN;
     private State state = State.OBSERVING;
     private String context;
     private int count;
     private double weightedSum, weightedP95Sum, weightedP99Sum, weightedStutterSum;
     private double weightedForecastSum, forecastWeightTotal;
+    private double evaluationSpread, baselineSpread;
+    private boolean livePolicy;
+    private long nextTrial, rollbacks, rejected;
+    private int attempts;
+    private String lastAction = "none", lastBucket;
+    private double referenceMs;
+    private String rewardInputs = "none";
+    public void enableLivePolicy() { livePolicy = true; }
+    public long rollbackCount() { return rollbacks; }
+    public long rejectedCount() { return rejected; }
+    public String lastAction() { return lastAction; }
+    public String rewardInputs() { return rewardInputs; }
+    public String progress() { return count + "/" + requiredWindows; }
+
+    private void reject(Action failed, long now) {
+        rejected++;
+        if (!livePolicy || failed == null) return;
+        nextTrial = now + 32_000_000_000L;
+        for (Action other : actions) {
+            if (other.conflictGroup().equals(failed.conflictGroup()))
+                actionCooldownUntilNanos.put(other.id(), now + 90_000_000_000L);
+        }
+    }
+
     private double weightTotal, baseline, baselineP95, baselineP99, baselineStutter;
     private double[] baselineFeatures;
     private double minimum = Double.POSITIVE_INFINITY, maximum;
@@ -173,7 +203,8 @@ public final class AdaptiveController {
         }
     }
 
-    private static boolean validId(String s) { return s != null && s.matches("[A-Za-z0-9_.-]{1,64}"); }
+    private static final java.util.regex.Pattern VALID_ID = java.util.regex.Pattern.compile("[A-Za-z0-9_.-]{1,64}");
+    private static boolean validId(String s) { return s != null && VALID_ID.matcher(s).matches(); }
 
     /** Revoke unsafe, quality-disallowed, or user-protected actions without waiting for a measurement window. */
     public boolean revalidatePermissions(long now) {
@@ -223,6 +254,16 @@ public final class AdaptiveController {
             return;
         }
 
+        // A transient shift or collection during settling is not evaluation evidence.
+        if (livePolicy && state == State.APPLIED && w.startNanos() >= changedAt
+                && w.startNanos() - changedAt < settlingNanos && w.endNanos() <= now
+                && w.endNanos() > w.startNanos() && context.equals(w.context()) && !w.limited()
+                && Double.isFinite(w.frameMs()) && w.frameMs() > 0 && w.samples() >= MIN_WINDOW_SAMPLES) {
+            settlingWindowsSkipped++;
+            previousEnd = w.endNanos();
+            setExplanation("settling " + action.id());
+            return;
+        }
         if (!isWindowComparable(w, now)) {
             rejectedObservations++;
             if (state == State.APPLIED) {
@@ -248,6 +289,7 @@ public final class AdaptiveController {
             rollbackTrial(now, "workload shifted during trial");
             return;
         }
+        if (state == State.APPLIED && count == 0) setExplanation("evaluating " + action.id());
         if (context == null) context = w.context();
         previousEnd = w.endNanos();
         double weight = Math.max(0.1, Math.min(1.0, w.motionWeight()));
@@ -259,7 +301,8 @@ public final class AdaptiveController {
         double avgP99 = weightedP99Sum / weightTotal;
         double avgStutter = weightedStutterSum / weightTotal;
         double avgCounterfactual = forecastWeightTotal > 0.0 ? weightedForecastSum / forecastWeightTotal : Double.NaN;
-        boolean noisy = maximum - minimum > average * 0.20;
+        evaluationSpread = maximum - minimum;
+        boolean noisy = evaluationSpread > average * 0.20;
         resetAccumulator();
         if (noisy) {
             if (state == State.APPLIED) rollbackTrial(now, "noisy measurement");
@@ -269,9 +312,11 @@ public final class AdaptiveController {
 
         if (state == State.OBSERVING) {
             if (average <= targetMs * 1.10) {
+                attempts = 0;
                 setExplanation("within target");
                 return;
             }
+            baselineSpread = evaluationSpread;
             beginTrialFor(context, average, avgP95, avgP99, avgStutter, features, now);
         } else if (state == State.APPLIED) {
             if (now - changedAt < minDurationNanos) return;
@@ -341,6 +386,8 @@ public final class AdaptiveController {
                 consecutiveUnderTarget = 0;
                 MultiActionArbiter.Descriptor target = selectActionForRecovery(w.context(), now);
                 if (target != null && arbiter.rollbackGroup(target.conflictGroup())) {
+                    rollbacks++;
+                    if (livePolicy) nextTrial = now + 32_000_000_000L;
                     actionAppliedAtNanos.remove(target.actionId());
                     actionCooldownUntilNanos.put(target.actionId(), now + cooldownNanos);
                     changedAt = now;
@@ -417,11 +464,25 @@ public final class AdaptiveController {
             double[] features,
             long now
     ) {
+        if (livePolicy) {
+            // Keep quality interventions isolated. Allow two independent zero-cost controls.
+            if (arbiter.activeQualityBudgetUsed() > 0 || arbiter.activeCount() >= 2) { setExplanation("holding proven action"); return; }
+            if (nextTrial != 0 && now < nextTrial) { setExplanation("post-action dwell"); return; }
+            if (!bucket.equals(lastBucket) || Math.abs(average - referenceMs) > referenceMs * .25) {
+                attempts = 0;
+                referenceMs = average;
+                lastBucket = bucket;
+            }
+            if (attempts >= 3) { setExplanation("persistent deficit, awaiting workload change"); return; }
+        }
         Action candidate = selectAction(bucket, features, now);
         if (candidate == null) {
             setExplanation("no permitted action supported by observations");
             return;
         }
+        lastAction = candidate.id();
+        attempts++;
+        rewardInputs = "pending";
         baseline = average;
         baselineP95 = avgP95;
         baselineP99 = avgP99;
@@ -431,6 +492,7 @@ public final class AdaptiveController {
         try {
             applied = arbiter.beginTrial(candidate.id(), profile.maxQualityBudget(), now);
         } catch (RuntimeException ex) {
+            reject(candidate, now);
             if (arbiter.hasActiveActions()) {
                 enterDegraded("action failed and rollback failed; retry recovery");
                 return;
@@ -450,12 +512,13 @@ public final class AdaptiveController {
             changedAt = now;
             consecutiveRegressions = 0;
             consecutiveUnderTarget = 0;
-            setExplanation("evaluating action " + candidate.id());
+            setExplanation((settlingNanos > 0 ? "settling " : "evaluating action ") + candidate.id());
         } else {
             action = null;
             state = State.COOLDOWN;
             changedAt = now;
             clearWindow();
+            reject(candidate, now);
             lastRollbackReason = "action unavailable";
             setExplanation("action unavailable");
         }
@@ -472,7 +535,9 @@ public final class AdaptiveController {
     ) {
         double effectiveBaseline = computeCounterfactualBaseline(baseline, avgCounterfactual);
         double benefit = effectiveBaseline - average;
-        double rawReward = QualityRewardModel.evaluate(
+        double spreadRatio = Math.max(0.0, Math.max(evaluationSpread, baselineSpread) / Math.max(1.0, average));
+        double comparisonConfidence = Math.max(0.25, Math.min(1.0, 1.0 - spreadRatio * 2.5));
+        double rawReward = QualityRewardModel.evaluateWithConfidence(
                 effectiveBaseline,
                 average,
                 baselineP95,
@@ -485,18 +550,29 @@ public final class AdaptiveController {
                 action.switchingCost(),
                 profile.tailLatencyWeight(),
                 QualityRewardModel.qualityWeightFor(profile),
-                1.0
+                1.0,
+                comparisonConfidence
         );
         double reward = rawReward * QualityRewardModel.computeDiminishingFactor(arbiter.activeCount());
         double observedBenefit = baseline - average;
+        rewardInputs = "base=" + baseline + ",eval=" + average + ",p95=" + baselineP95 + "/" + avgP95
+                + ",p99=" + baselineP99 + "/" + avgP99 + ",stutter=" + baselineStutter + "/" + avgStutter
+                + ",quality=" + action.qualityCost() + ",switch=" + action.switchingCost()
+                + ",confidence=" + comparisonConfidence + ",reward=" + reward;
         String key = context + ":" + action.id();
         if (estimates.containsKey(key) || estimates.size() < MAX_ESTIMATES) {
             estimates.compute(key, (k, old) -> old == null ? new Estimate(1, benefit, 0) : old.add(benefit));
             observedEvidence.compute(key, (k, old) -> old == null ? new Estimate(1, observedBenefit, 0) : old.add(observedBenefit));
             latestEstimatedBenefits.put(key, benefit);
-            bandit.recordOutcome(context, action.id(), reward, features);
+            bandit.recordOutcome(context, action.id(), reward, baselineFeatures);
         }
-        if (benefit > Math.max(0.5, effectiveBaseline * 0.05)) {
+        double p99Gain = (Double.isFinite(baselineP99) && Double.isFinite(avgP99)) ? (baselineP99 - avgP99) : 0.0;
+        boolean meanImproved = benefit > Math.max(0.4, effectiveBaseline * 0.05);
+        boolean tailImproved = p99Gain > Math.max(2.0, baselineP99 * 0.15) && benefit >= -0.15;
+        if (rawReward > 0.0 && (meanImproved || tailImproved)
+                && (!livePolicy || observedBenefit > Math.max(0.4, Math.max(baselineSpread, evaluationSpread))
+                    || (tailImproved && observedBenefit >= 0 && comparisonConfidence >= .8))) {
+            actionRollbackCounts.remove(action.id());
             arbiter.retainTrial();
             lastRetainedAction = action;
             action = null;
@@ -506,7 +582,9 @@ public final class AdaptiveController {
             consecutiveUnderTarget = 0;
             setExplanation("action retained after comparable windows");
         } else {
-            actionCooldownUntilNanos.put(action.id(), now + cooldownNanos);
+            int failures = actionRollbackCounts.merge(action.id(), 1, Integer::sum);
+            long backoff = cooldownNanos * (1L << Math.min(2, failures - 1));
+            actionCooldownUntilNanos.put(action.id(), now + backoff);
             rollbackTrial(now, "insufficient observed benefit");
         }
     }
@@ -563,6 +641,8 @@ public final class AdaptiveController {
             }
             actionCooldownUntilNanos.put(descriptor.actionId(), now + (cooldownNanos * 2L));
             arbiter.rollbackGroup(descriptor.conflictGroup());
+            rollbacks++;
+            reject(descriptor.action(), now);
             actionAppliedAtNanos.remove(descriptor.actionId());
         }
         lastRetainedAction = findFallbackRetainedAction();
@@ -612,6 +692,8 @@ public final class AdaptiveController {
             enterDegraded("rollback failed; retry recovery");
             return;
         }
+        reject(action, now);
+        rollbacks++;
         if (id != null) actionAppliedAtNanos.remove(id);
         action = null;
         state = arbiter.hasActiveActions() ? State.RETAINED : State.COOLDOWN;
@@ -622,11 +704,14 @@ public final class AdaptiveController {
     }
 
     private void rollbackAll(long now, String why) {
+        int owned = arbiter.activeCount();
         try { arbiter.rollbackAll(); }
         catch (RuntimeException ex) {
             enterDegraded("rollback failed; retry recovery");
             return;
         }
+        rollbacks += owned;
+        if (livePolicy && owned > 0) nextTrial = now + 32_000_000_000L;
         actionAppliedAtNanos.clear();
         action = null;
         lastRetainedAction = null;
@@ -639,14 +724,32 @@ public final class AdaptiveController {
         setExplanation(why);
     }
 
+    /** Opt-in trace only, bounded by registry size. No game or player identifiers. */
+    public String eligibility(long now, double[] features) {
+        StringBuilder result = new StringBuilder();
+        for (Action a : actions) {
+            String reason = arbiter.isActionActive(a.id()) ? "active"
+                    : !isActionAllowedByProfile(a) ? "profile"
+                    : !a.permitted() ? "permission/capability/pressure"
+                    : isActionInCooldown(a.id(), now) ? "backoff"
+                    : clampRelevance(a.contextRelevance(features, currentBottleneck)) <= 0 ? "irrelevant"
+                    : !arbiter.canTrial(a.id(), profile.maxQualityBudget()) ? "conflict/budget" : "candidate";
+            result.append(a.id()).append('=').append(reason).append(' ');
+        }
+        return result.toString();
+    }
+
     private Action selectAction(String bucket, double[] features, long now) {
         Action best = null;
         double bestScore = 0.0;
         double qualityWeight = QualityRewardModel.qualityWeightFor(profile);
         for (int i = 0; i < actions.size(); i++) {
             Action candidate = actions.get(i);
-            if (!isActionAllowedByProfile(candidate)) continue;
+            if (!candidate.permitted() || !isActionAllowedByProfile(candidate)) continue;
+            if (livePolicy && arbiter.hasActiveActions() && candidate.isQualityReducing()) continue;
             if (isActionInCooldown(candidate.id(), now)) continue;
+            double relevance = clampRelevance(candidate.contextRelevance(features, currentBottleneck));
+            if (relevance <= 0.0) continue;
             if (!arbiter.canTrial(candidate.id(), profile.maxQualityBudget())) continue;
             Estimate e = estimates.get(bucket + ":" + candidate.id());
             if (e != null && e.count() >= 3) {
@@ -666,7 +769,7 @@ public final class AdaptiveController {
                     continue;
                 }
                 double conservative = e.mean() - 2 * Math.sqrt(e.m2() / (e.count() - 1) / e.count());
-                double combined = Math.max(conservative, netUtility);
+                double combined = Math.max(conservative, netUtility) * relevance;
                 if (combined > bestScore && conservative > 0.0) {
                     best = candidate;
                     bestScore = combined;
@@ -674,18 +777,43 @@ public final class AdaptiveController {
             }
         }
         if (best != null) return best;
+        Action bestExplore = null;
+        double bestExploreRel = 0.0;
+        int bestExploreIndex = -1;
         for (int i = 0; i < actions.size(); i++) {
             int index = (nextCandidate + i) % actions.size();
             Action candidate = actions.get(index);
-            if (!isActionAllowedByProfile(candidate)) continue;
+            if (!candidate.permitted() || !isActionAllowedByProfile(candidate)) continue;
+            if (livePolicy && arbiter.hasActiveActions() && candidate.isQualityReducing()) continue;
             if (isActionInCooldown(candidate.id(), now)) continue;
+            double relevance = clampRelevance(candidate.contextRelevance(features, currentBottleneck));
+            if (relevance <= 0.0) continue;
             Estimate e = estimates.get(bucket + ":" + candidate.id());
             if (arbiter.canTrial(candidate.id(), profile.maxQualityBudget()) && (e == null || e.count() < 3)) {
-                nextCandidate = (index + 1) % actions.size();
-                return candidate;
+                if (bestExplore == null || relevance > bestExploreRel) {
+                    bestExplore = candidate;
+                    bestExploreRel = relevance;
+                    bestExploreIndex = index;
+                }
             }
         }
+        if (bestExplore != null) {
+            nextCandidate = (bestExploreIndex + 1) % actions.size();
+            return bestExplore;
+        }
         return null;
+    }
+
+    private static double clampRelevance(double relevance) {
+        return Double.isFinite(relevance) ? Math.max(0.0, Math.min(1.0, relevance)) : 0.0;
+    }
+
+    public void setBottleneck(WorkloadClassifier.Kind bottleneck) {
+        this.currentBottleneck = bottleneck != null ? bottleneck : WorkloadClassifier.Kind.UNKNOWN;
+    }
+
+    public WorkloadClassifier.Kind currentBottleneck() {
+        return currentBottleneck;
     }
 
     private boolean isActionInCooldown(String actionId, long now) {
@@ -791,9 +919,19 @@ public final class AdaptiveController {
             rollbackAll(now, why);
         } else {
             clearWindow();
-            lastRollbackReason = why;
             setExplanation(why);
         }
+    }
+
+    /** Start a fresh baseline after a severe discontinuity, retaining learned estimates. */
+    public void restartObservation(long now, String reason) {
+        resetForLifecycleTransition(now, reason);
+        if (state == State.DEGRADED) return;
+        state = State.OBSERVING;
+        changedAt = Long.MIN_VALUE;
+        if (!livePolicy) actionCooldownUntilNanos.clear();
+        actionRollbackCounts.clear();
+        currentBottleneck = WorkloadClassifier.Kind.UNKNOWN;
     }
 
     public Map<String, ActionEvidence> evidenceSnapshot() {
@@ -867,6 +1005,8 @@ public final class AdaptiveController {
         observedEvidence.clear();
         latestEstimatedBenefits.clear();
         actionCooldownUntilNanos.clear();
+        attempts = 0;
+        lastBucket = null;
         bandit.clear();
     }
 }

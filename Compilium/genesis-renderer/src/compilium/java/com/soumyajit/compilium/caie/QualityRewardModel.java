@@ -113,6 +113,60 @@ public final class QualityRewardModel {
     }
 
     /**
+     * Confidence-weighted multi-objective evaluation: scales performance-gain terms by
+     * {@code confidence} in {@code [0, 1]} while keeping quality and switching costs unscaled,
+     * preventing noisy comparisons from falsely rewarding expensive quality reductions.
+     */
+    public static double evaluateWithConfidence(
+            double beforeMean,
+            double afterMean,
+            double beforeP95,
+            double afterP95,
+            double beforeP99,
+            double afterP99,
+            double beforeStutter,
+            double afterStutter,
+            double qualityCost,
+            double switchingCost,
+            double tailWeight,
+            double qualityWeight,
+            double switchWeight,
+            double confidence
+    ) {
+        if (!Double.isFinite(beforeMean) || !Double.isFinite(afterMean)) {
+            return 0.0;
+        }
+        double c = Double.isFinite(confidence) ? Math.max(0.0, Math.min(1.0, confidence)) : 0.0;
+        double meanDeltaMs = beforeMean - afterMean;
+        double safeBeforeP95 = finiteOr(beforeP95, beforeMean);
+        double safeAfterP95 = finiteOr(afterP95, afterMean);
+        double safeBeforeP99 = finiteOr(beforeP99, safeBeforeP95);
+        double safeAfterP99 = finiteOr(afterP99, safeAfterP95);
+        double tailDeltaMs = (safeBeforeP95 - safeAfterP95) + 0.5 * (safeBeforeP99 - safeAfterP99);
+
+        double safeBeforeStutter = finiteOr(beforeStutter, 0.0);
+        double safeAfterStutter = finiteOr(afterStutter, 0.0);
+        double stutterDelta = safeBeforeStutter - safeAfterStutter;
+
+        double safeQualityCost = Math.max(0.0, finiteOr(qualityCost, 0.0));
+        double safeSwitchingCost = Math.max(0.0, finiteOr(switchingCost, 0.0));
+        double safeTailWeight = Math.max(0.0, finiteOr(tailWeight, 0.0));
+        double safeQualityWeight = Math.max(0.0, finiteOr(qualityWeight, 1.0));
+        double safeSwitchWeight = Math.max(0.0, finiteOr(switchWeight, DEFAULT_SWITCH_WEIGHT));
+
+        double perfGain = meanDeltaMs + safeTailWeight * tailDeltaMs + 10.0 * stutterDelta;
+        // Scale positive gains by confidence; keep regressions unattenuated for safety.
+        double weightedPerf = perfGain > 0.0 ? perfGain * c : perfGain;
+        double reward = weightedPerf
+                - safeQualityWeight * safeQualityCost
+                - safeSwitchWeight * safeSwitchingCost;
+        if (!Double.isFinite(reward)) {
+            return 0.0;
+        }
+        return Math.max(-MAX_ABS_REWARD, Math.min(MAX_ABS_REWARD, reward));
+    }
+
+    /**
      * Computes a diminishing-returns multiplier for multi-action stacking.
      * Returns {@code 1.0} when {@code activeCount <= 1} and decays smoothly as more actions stack.
      */

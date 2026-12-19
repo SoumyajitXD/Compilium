@@ -11,7 +11,13 @@ import java.util.Locale;
  * configured display update interval, never on every rendered frame.
  */
 public final class PerformanceHudFormatter {
-    public static final int MAX_LINES = 9;
+    public static final int MAX_LINES = 20;
+
+    public static boolean showsGpuMetric(CompiliumConfigSnapshot snap) {
+        HudDisplayMetrics metrics = HudDisplayMetrics.parse(snap.hudDisplayMetrics());
+        return PerformanceHudConfig.Mode.parse(snap.hudMode()) != PerformanceHudConfig.Mode.MINIMAL
+                && (snap.hudShowGpu() || metrics == HudDisplayMetrics.ON || metrics == HudDisplayMetrics.GPU);
+    }
 
     public record FormattedHud(
             PerformanceHudConfig.Mode mode,
@@ -40,6 +46,30 @@ public final class PerformanceHudFormatter {
             String adaptiveStatusLine,
             String optimizationSummaryLine
     ) {
+        return format(snap, summary, currentFps, adaptiveStatusLine, optimizationSummaryLine, "GPU: N/A (unsupported)");
+    }
+
+    public static FormattedHud format(
+            CompiliumConfigSnapshot snap,
+            FrameTimeStatistics.Summary summary,
+            double currentFps,
+            String adaptiveStatusLine,
+            String optimizationSummaryLine,
+            String gpuStatusLine
+    ) {
+        return format(snap, summary, currentFps, adaptiveStatusLine, optimizationSummaryLine, gpuStatusLine, "", "");
+    }
+
+    public static FormattedHud format(
+            CompiliumConfigSnapshot snap,
+            FrameTimeStatistics.Summary summary,
+            double currentFps,
+            String adaptiveStatusLine,
+            String optimizationSummaryLine,
+            String gpuStatusLine,
+            String bottleneckLine,
+            String captureLine
+    ) {
         PerformanceHudConfig.Mode mode = PerformanceHudConfig.Mode.parse(snap.hudMode());
         int fallbackRgb = PerformanceHudConfig.parseRgb(snap.hudTextColor(), 0xFFFFFF);
         int fpsRgb = snap.hudDynamicColor()
@@ -57,19 +87,19 @@ public final class PerformanceHudFormatter {
 
         switch (mode) {
             case MINIMAL -> {
-                String fpsText = String.format(Locale.ROOT, "%.0f FPS", currentFps);
+                String fpsText = formatFps(currentFps) + " FPS";
                 lines[count++] = fpsText;
                 return new FormattedHud(mode, lines, count, fpsRgb, false);
             }
             case DETAILED -> {
                 StringBuilder main = new StringBuilder(48);
-                main.append(String.format(Locale.ROOT, "%.0f FPS", currentFps));
+                main.append(formatFps(currentFps) + " FPS");
                 if (snap.hudShowAverageFps()) {
-                    main.append(String.format(Locale.ROOT, " | AVG %.0f", summary.averageFps()));
+                    main.append(" | AVG " + formatFps(summary.averageFps()));
                 }
                 if (snap.hudShowOnePercentLow()) {
                     if (Double.isFinite(summary.onePercentLowFps())) {
-                        main.append(String.format(Locale.ROOT, " | 1%% LOW %.0f", summary.onePercentLowFps()));
+                        main.append(" | 1% LOW " + formatFps(summary.onePercentLowFps()));
                     } else {
                         main.append(" | 1% LOW --");
                     }
@@ -78,27 +108,31 @@ public final class PerformanceHudFormatter {
                 if (snap.hudShowFrameTime()) {
                     lines[count++] = String.format(Locale.ROOT, "%.1f ms (mean %.1f ms)", summary.latestMs(), summary.meanMs());
                 }
-                count = appendSystemMetrics(snap, lines, count);
+                count = appendSystemMetrics(snap, lines, count, gpuStatusLine);
+                if (snap.hudShowAdaptiveStatus()) {
+                    lines[count++] = "Target " + snap.targetFps() + " FPS | HUD samples " + summary.sampleCount()
+                            + (summary.sampleCount() < 1000 ? " (0.1% needs 1000)" : "");
+                }
                 return new FormattedHud(mode, lines, count, fpsRgb, snap.hudGraphVisible());
             }
             case ADVANCED -> {
                 StringBuilder row1 = new StringBuilder(64);
-                row1.append(String.format(Locale.ROOT, "%.0f FPS", currentFps));
+                row1.append(formatFps(currentFps) + " FPS");
                 if (snap.hudShowAverageFps()) {
-                    row1.append(String.format(Locale.ROOT, " | AVG %.0f", summary.averageFps()));
+                    row1.append(" | AVG " + formatFps(summary.averageFps()));
                 }
                 double minFps = summary.worstMs() > 0.0D ? (1000.0D / summary.worstMs()) : Double.NaN;
                 if (Double.isFinite(minFps)) {
-                    row1.append(String.format(Locale.ROOT, " | MIN %.0f", minFps));
+                    row1.append(" | MIN " + formatFps(minFps));
                 }
                 if (snap.hudShowOnePercentLow()) {
                     row1.append(Double.isFinite(summary.onePercentLowFps())
-                            ? String.format(Locale.ROOT, " | 1%% %.0f", summary.onePercentLowFps())
+                            ? " | 1% " + formatFps(summary.onePercentLowFps())
                             : " | 1% --");
                 }
                 if (snap.hudShowPointOnePercentLow()) {
                     row1.append(Double.isFinite(summary.pointOnePercentLowFps())
-                            ? String.format(Locale.ROOT, " | 0.1%% %.0f", summary.pointOnePercentLowFps())
+                            ? " | 0.1% " + formatFps(summary.pointOnePercentLowFps())
                             : " | 0.1% --");
                 }
                 lines[count++] = row1.toString();
@@ -119,13 +153,25 @@ public final class PerformanceHudFormatter {
                 if (snap.hudShowProfile() && count < MAX_LINES) {
                     lines[count++] = "Profile: " + snap.performanceProfile();
                 }
-                count = appendSystemMetrics(snap, lines, count);
+                count = appendSystemMetrics(snap, lines, count, gpuStatusLine);
+                if (snap.hudShowAdaptiveStatus()) {
+                    lines[count++] = "Target " + snap.targetFps() + " FPS | HUD samples " + summary.sampleCount()
+                            + (summary.sampleCount() < 1000 ? " (0.1% needs 1000)" : "");
+                }
 
                 if (snap.hudShowAdaptiveStatus() && adaptiveStatusLine != null && !adaptiveStatusLine.isEmpty() && count < MAX_LINES) {
                     lines[count++] = adaptiveStatusLine;
                 }
+                if (snap.hudShowAdaptiveStatus() && bottleneckLine != null && !bottleneckLine.isEmpty() && count < MAX_LINES) {
+                    for (String line : bottleneckLine.split("\\n", 9)) {
+                        if (count < MAX_LINES - 2) lines[count++] = line;
+                    }
+                }
                 if (snap.hudShowOptimizations() && optimizationSummaryLine != null && !optimizationSummaryLine.isEmpty() && count < MAX_LINES) {
                     lines[count++] = optimizationSummaryLine;
+                }
+                if (captureLine != null && !captureLine.isEmpty() && count < MAX_LINES) {
+                    lines[count++] = captureLine;
                 }
                 return new FormattedHud(mode, lines, count, fpsRgb, snap.hudGraphVisible());
             }
@@ -133,11 +179,17 @@ public final class PerformanceHudFormatter {
         return new FormattedHud(mode, lines, count, fpsRgb, false);
     }
 
+    private static String formatFps(double value) {
+        if (!Double.isFinite(value) || value <= 0.0) return "--";
+        if (value < 0.01) return "<0.01";
+        return String.format(Locale.ROOT, value < 1.0 ? "%.2f" : "%.0f", value);
+    }
+
     private static String formatMs(double value) {
         return Double.isFinite(value) ? String.format(Locale.ROOT, "%.1f ms", value) : "--";
     }
 
-    private static int appendSystemMetrics(CompiliumConfigSnapshot snap, String[] lines, int count) {
+    private static int appendSystemMetrics(CompiliumConfigSnapshot snap, String[] lines, int count, String gpuStatusLine) {
         HudDisplayMetrics metrics = HudDisplayMetrics.parse(snap.hudDisplayMetrics());
         boolean showRam = snap.hudShowMemory() || metrics == HudDisplayMetrics.ON || metrics == HudDisplayMetrics.RAM;
         boolean showGpu = snap.hudShowGpu() || metrics == HudDisplayMetrics.ON || metrics == HudDisplayMetrics.GPU;
@@ -149,7 +201,7 @@ public final class PerformanceHudFormatter {
             lines[count++] = String.format(Locale.ROOT, "MEM %d/%d MB (%d%%)", usedMb, maxMb, pct);
         }
         if (showGpu && count < MAX_LINES) {
-            lines[count++] = "GPU: N/A (unsupported)";
+            lines[count++] = (gpuStatusLine != null && !gpuStatusLine.isEmpty()) ? gpuStatusLine : "GPU: N/A (unsupported)";
         }
         return count;
     }

@@ -105,6 +105,40 @@ public final class FrameTimeStatistics {
         return 1000.0D / slowMeanMs;
     }
 
+    public record ExtendedSummary(
+            Summary base,
+            double totalDurationMs,
+            int framesOver16Ms,
+            int framesOver33Ms,
+            int framesOver50Ms,
+            int framesOver100Ms,
+            int stutterCount,
+            double stutterFrequencyPct
+    ) { }
+
+    public static ExtendedSummary summarizeExtended(double[] samples, int count) {
+        double[] scratch = new double[Math.max(1, count)];
+        Summary base = summarizeInto(samples, count, scratch, DEFAULT_MIN_SAMPLES_1_PCT, DEFAULT_MIN_SAMPLES_01_PCT);
+        double durationMs = 0.0D;
+        int over16 = 0;
+        int over33 = 0;
+        int over50 = 0;
+        int over100 = 0;
+        int stutters = 0;
+        double stutterThresholdMs = Math.max(33.333D, base.medianMs() * 2.0D);
+        for (int i = 0; i < count; i++) {
+            double s = samples[i];
+            durationMs += s;
+            if (s > 16.667D) over16++;
+            if (s > 33.333D) over33++;
+            if (s > 50.0D) over50++;
+            if (s > 100.0D) over100++;
+            if (s > stutterThresholdMs) stutters++;
+        }
+        double stutterPct = (stutters * 100.0D) / count;
+        return new ExtendedSummary(base, durationMs, over16, over33, over50, over100, stutters, stutterPct);
+    }
+
     public record Summary(
             int sampleCount,
             double latestMs,

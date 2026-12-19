@@ -10,8 +10,31 @@ public final class WorkloadClassifier {
         HIGH_ENTITY_COUNT,
         FRAME_TIME_SHIFT,
         SHADERS_WITH_SLOW_FRAMES,
+        CPU_PRESSURE_SUSPECTED,
+        GPU_PRESSURE_SUSPECTED,
+        CHUNK_COMPILATION_PRESSURE,
+        FRAME_CAP_LIMITED,
+        LOADING_OR_TRANSITION,
         MIXED
     }
+
+    public record RichSignals(
+            boolean sufficient,
+            double meanMs,
+            double targetMs,
+            double stutterRate,
+            double gpuMs,
+            boolean gpuFresh,
+            boolean frameCapLimited,
+            boolean loadingOrTransition,
+            int chunkQueueDepth,
+            double particleRate,
+            double entityLoad,
+            double heapFraction,
+            long gcDelta,
+            boolean shadersActive,
+            RegimeDetector.Status regime
+    ) { }
 
     public record Result(Kind kind, double confidence, String explanation) { }
     private WorkloadClassifier() { }
@@ -62,6 +85,81 @@ public final class WorkloadClassifier {
         );
     }
 
+    /**
+     * Conservative bottleneck classifier using multi-signal evidence, freshness, and confidence thresholds.
+     * Never subtracts GPU elapsed time from frame time to estimate CPU time, never equates GPU elapsed
+     * time with GPU utilization %, and never infers system-wide RAM pressure from JVM heap alone.
+     */
+    public static Result classify(RichSignals s) {
+        if (s == null) {
+            return new Result(Kind.UNKNOWN, 0.0, "no signals");
+        }
+        if (s.loadingOrTransition()) {
+            return new Result(Kind.LOADING_OR_TRANSITION, 0.85, "loading or world-transition activity");
+        }
+        if (s.frameCapLimited()) {
+            return new Result(Kind.FRAME_CAP_LIMITED, 0.90, "VSync or framerate cap active");
+        }
+        if (!s.sufficient() || !Double.isFinite(s.meanMs()) || s.meanMs() <= 0.0) {
+            return new Result(Kind.UNKNOWN, 0.0, "insufficient valid feature samples");
+        }
+
+        double target = (Double.isFinite(s.targetMs()) && s.targetMs() > 0.0) ? s.targetMs() : 16.667;
+        boolean memory = Double.isFinite(s.heapFraction()) && s.heapFraction() >= 0.88;
+        boolean gc = s.gcDelta() > 0 && Double.isFinite(s.stutterRate()) && s.stutterRate() >= 0.02;
+        if (memory && gc) {
+            return new Result(Kind.MIXED, 0.60, "high JVM heap (>= 88%) and GC collections with stutters; system RAM unmeasured");
+        }
+        if (memory) {
+            return new Result(Kind.MEMORY, 0.55, "high JVM heap occupancy (>= 88%); system RAM unmeasured");
+        }
+        if (gc) {
+            return new Result(Kind.GARBAGE_COLLECTION, 0.50, "GC collections coincide with stutters; pause duration unmeasured");
+        }
+
+        boolean gpuValid = s.gpuFresh() && Double.isFinite(s.gpuMs()) && s.gpuMs() > 0.0;
+        boolean gpuPressure = gpuValid && s.gpuMs() >= target * 0.80 && s.meanMs() >= target * 0.95;
+        boolean cpuPressure = gpuValid && s.meanMs() > target * 1.10 && s.gpuMs() < target * 0.55;
+        boolean chunkPressure = s.chunkQueueDepth() >= 16 || (s.chunkQueueDepth() >= 8 && s.meanMs() > target * 1.05);
+        boolean particles = Double.isFinite(s.particleRate()) && s.particleRate() >= 120.0;
+        boolean entities = Double.isFinite(s.entityLoad()) && s.entityLoad() >= 80.0;
+        boolean shaders = s.shadersActive() && s.meanMs() > target * 1.10;
+        boolean shift = s.regime() != null && s.regime().shiftDetected();
+
+        int domainSignals = (gpuPressure ? 1 : 0) + (cpuPressure ? 1 : 0) + (chunkPressure ? 1 : 0)
+                + (particles ? 1 : 0) + (entities ? 1 : 0);
+        if (domainSignals >= 2 && !gpuPressure && !cpuPressure) {
+            return new Result(Kind.MIXED, 0.60, "concurrent workload pressures (" + domainSignals + " domains)");
+        }
+        if (gpuPressure) {
+            return new Result(Kind.GPU_PRESSURE_SUSPECTED, 0.72,
+                    "GL timer elapsed near/above frame budget; GPU utilization unmeasured");
+        }
+        if (cpuPressure) {
+            return new Result(Kind.CPU_PRESSURE_SUSPECTED, 0.30,
+                    "low GL time, CPU or external waits unresolved");
+        }
+        if (chunkPressure) {
+            return new Result(Kind.CHUNK_COMPILATION_PRESSURE, 0.70,
+                    "elevated chunk rebuild queue depth (>=" + s.chunkQueueDepth() + ")");
+        }
+        if (particles) {
+            return new Result(Kind.HIGH_PARTICLE_ACTIVITY, 0.65, "elevated particle rate (>= 120/s)");
+        }
+        if (entities) {
+            return new Result(Kind.HIGH_ENTITY_COUNT, 0.65, "elevated entity count (>= 80)");
+        }
+        if (shaders) {
+            return new Result(Kind.SHADERS_WITH_SLOW_FRAMES, 0.60, "shaders active above target budget");
+        }
+        if (shift) {
+            return new Result(Kind.FRAME_TIME_SHIFT, 0.50, "sustained frame-time regime shift; cause unknown");
+        }
+        return new Result(Kind.UNKNOWN, 0.0, gpuValid
+                ? "no dominant bottleneck identified"
+                : "no dominant workload bottleneck; GPU timing unavailable");
+    }
+
     private static Result classifySignals(
             double heapFraction,
             long gcDelta,
@@ -100,7 +198,7 @@ public final class WorkloadClassifier {
             return new Result(Kind.HIGH_ENTITY_COUNT, 0.65, "elevated entity count (>= 80); bottleneck unverified");
         }
         if (shaders) {
-            return new Result(Kind.SHADERS_WITH_SLOW_FRAMES, 0.60, "shaders active with elevated frame time (> 18ms); cause unknown");
+            return new Result(Kind.SHADERS_WITH_SLOW_FRAMES, 0.60, "shaders active above target budget; cause unknown");
         }
         if (chunkShift) {
             return new Result(Kind.FRAME_TIME_SHIFT, 0.50, "sustained frame-time regime shift; cause unknown");

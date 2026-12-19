@@ -4,7 +4,7 @@ license="Apache-2.0 AND LGPL-3.0-only"
 
 [[mods]]
 modId="compilium"
-version="1.0.0"
+version="1.0.1"
 displayName="Compilium"
 logoFile="compilium-logo.png"
 displayTest="IGNORE_ALL_VERSION"

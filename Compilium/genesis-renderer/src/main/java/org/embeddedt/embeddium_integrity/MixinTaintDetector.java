@@ -206,6 +206,12 @@ public class MixinTaintDetector implements IExtension {
         for(IMixinInfo mixin : mixins) {
             var pkg = mixin.getConfig().getMixinPackage();
             String modId = getModIdByPackage(pkg);
+            // The bundled renderer ships inside Compilium. Only its own postprocessor
+            // targets these two internals. Keep external dependency checks intact.
+            if ("compilium".equals(modId) && "embeddium.mixins.json".equals(mixin.getConfig().getName())
+                    && "me.jellysquid.mods.sodium.mixin.core.postprocess.PostprocessorMixin".equals(mixin.getClassName())) {
+                continue;
+            }
             if(MOD_ID_WHITELIST.contains(modId)) {
                 continue;
             }

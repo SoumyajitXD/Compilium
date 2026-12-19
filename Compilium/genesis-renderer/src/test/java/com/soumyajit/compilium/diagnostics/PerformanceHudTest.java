@@ -98,6 +98,21 @@ class PerformanceHudTest {
     }
 
     @Test
+    void lowPositiveFpsDoesNotRoundToZeroInAnyHudMode() {
+        double[] samples = new double[1000];
+        java.util.Arrays.fill(samples, 3474.0);
+        var summary = FrameTimeStatistics.summarize(samples, samples.length);
+        for (String mode : java.util.List.of("MINIMAL", "DETAILED", "ADVANCED")) {
+            var values = new LinkedHashMap<>(CompiliumConfigSchema.defaultsMap());
+            values.put("extras.hudMode", mode);
+            var config = CompiliumConfigSnapshot.validated(2, 1, values, Map.of());
+            var hud = PerformanceHudFormatter.format(config, summary, 0.29, "", "");
+            assertTrue(hud.lines()[0].startsWith("0.29 FPS"), hud.lines()[0]);
+            assertFalse(hud.lines()[0].contains("AVG 0 |"), hud.lines()[0]);
+        }
+    }
+
+    @Test
     void positioningAndScalingClampWithinScreenBounds() {
         var topLeft = PerformanceHudConfig.computeAnchor(
                 PerformanceHudConfig.Position.TOP_LEFT, 640, 360, 100, 40, 1.0, 6, 6);
@@ -132,7 +147,8 @@ class PerformanceHudTest {
         CompiliumConfigSnapshot adv = CompiliumConfigSnapshot.validated(2, 2L, vals, Map.of());
         var advHud = PerformanceHudFormatter.format(adv, s, 100.0, "CAIE: MONITORING", "Opts: 3/8 active");
         assertTrue(advHud.showGraph());
-        assertEquals(4, advHud.lineCount());
+        assertEquals(5, advHud.lineCount());
+        assertTrue(java.util.Arrays.stream(advHud.lines()).anyMatch(line -> line != null && line.contains("HUD samples " + s.sampleCount())));
     }
 
     @Test

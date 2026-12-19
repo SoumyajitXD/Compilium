@@ -370,6 +370,35 @@ public final class ModCompatibility {
         return manualCap > 0 || current == null || current != previous;
     }
 
+    /** Oculus can rebuild a shader pipeline without changing the public shader-enabled state. */
+    public static int shaderPipelineGeneration(OculusState state) {
+        if (state == OculusState.ABSENT || state == OculusState.UNKNOWN || PipelineAccess.GET_GENERATION == null) return 0;
+        try {
+            Object manager = PipelineAccess.GET_MANAGER.invoke(null);
+            return manager == null ? 0 : (int) PipelineAccess.GET_GENERATION.invoke(manager);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            return 0;
+        }
+    }
+
+    private static final class PipelineAccess {
+        private static final Method GET_MANAGER;
+        private static final Method GET_GENERATION;
+
+        static {
+            Method manager = null;
+            Method generation = null;
+            try {
+                manager = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager");
+                generation = manager.getReturnType().getMethod("getVersionCounterForSodiumShaderReload");
+            } catch (ReflectiveOperationException | LinkageError | SecurityException ignored) {
+                // The public IrisApi shader state and renderer reload hooks still apply.
+            }
+            GET_MANAGER = manager;
+            GET_GENERATION = generation;
+        }
+    }
+
     public static OculusState detectOculusState(boolean oculusLoaded) {
         if (!oculusLoaded) {
             return OculusState.ABSENT;

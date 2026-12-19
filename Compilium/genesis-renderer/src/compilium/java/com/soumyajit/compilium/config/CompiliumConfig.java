@@ -25,28 +25,28 @@ public final class CompiliumConfig {
     // Core Quality-Preserving Optimizations
     public static final ForgeConfigSpec.BooleanValue SKIP_EMPTY_PARTICLE_BUCKETS = BUILDER
             .comment("Quality-preserving: skip empty verified vanilla particle render-type buckets before shader/texture setup.")
-            .define("optimization.skipEmptyParticleBuckets", false);
+            .define("optimization.skipEmptyParticleBuckets", true);
     public static final ForgeConfigSpec.BooleanValue PARTICLE_PROVIDER_CACHE = BUILDER
             .comment("Quality-preserving: cache ParticleType->ParticleProvider lookups to bypass double registry+map hashing on particle creation.")
-            .define("optimization.particleProviderCache", false);
+            .define("optimization.particleProviderCache", true);
     public static final ForgeConfigSpec.BooleanValue ENTITY_CULLING_NO_ALLOC = BUILDER
             .comment("Quality-preserving: eliminate per-entity AABB.inflate(0.5) heap allocations during vanilla frustum culling.")
-            .define("optimization.entityCullingNoAlloc", false);
+            .define("optimization.entityCullingNoAlloc", true);
     public static final ForgeConfigSpec.BooleanValue BLOCK_ENTITY_DISTANCE_NO_ALLOC = BUILDER
             .comment("Quality-preserving: eliminate per-block-entity Vec3.atCenterOf allocation in BlockEntityRenderer.shouldRender.")
-            .define("optimization.blockEntityDistanceNoAlloc", false);
+            .define("optimization.blockEntityDistanceNoAlloc", true);
     public static final ForgeConfigSpec.BooleanValue FONT_WIDTH_CACHE = BUILDER
             .comment("Quality-preserving: bounded, render-thread-confined cache for Font.width(String) measurements (invalidated on resource/font reload).")
-            .define("optimization.fontWidthCache", false);
+            .define("optimization.fontWidthCache", true);
     public static final ForgeConfigSpec.BooleanValue STRING_SPLITTER_WIDTH_NO_ALLOC = BUILDER
             .comment("Quality-preserving: eliminate MutableFloat and lambda allocations in StringSplitter.stringWidth.")
-            .define("optimization.stringSplitterWidthNoAlloc", false);
+            .define("optimization.stringSplitterWidthNoAlloc", true);
     public static final ForgeConfigSpec.BooleanValue STRING_SPLITTER_EXTENDED_NO_ALLOC = BUILDER
             .comment("Quality-preserving: eliminate MutableFloat/MutableInt/MutableObject allocations in StringSplitter.plainTailByWidth and componentStyleAtWidth.")
-            .define("optimization.stringSplitterExtendedNoAlloc", false);
+            .define("optimization.stringSplitterExtendedNoAlloc", true);
     public static final ForgeConfigSpec.BooleanValue ENTITY_NAME_TAG_NO_ALLOC = BUILDER
             .comment("Quality-preserving: avoid Component.getString() StringBuilder allocation for EntityRenderer.renderNameTag.")
-            .define("optimization.entityNameTagNoAlloc", false);
+            .define("optimization.entityNameTagNoAlloc", true);
 
     // Adaptive Controller & Permissions
     public static final ForgeConfigSpec.BooleanValue ADAPTIVE_ENABLED = BUILDER

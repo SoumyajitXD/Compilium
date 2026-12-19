@@ -13,15 +13,15 @@ class CompiliumConfigTest {
         assertEquals(60, CompiliumConfig.TARGET_FPS.getDefault());
         assertEquals(false, CompiliumConfig.OVERLAY_ENABLED.getDefault());
 
-        // Core Quality-Preserving Optimizations
-        assertEquals(false, CompiliumConfig.SKIP_EMPTY_PARTICLE_BUCKETS.getDefault());
-        assertEquals(false, CompiliumConfig.PARTICLE_PROVIDER_CACHE.getDefault());
-        assertEquals(false, CompiliumConfig.ENTITY_CULLING_NO_ALLOC.getDefault());
-        assertEquals(false, CompiliumConfig.BLOCK_ENTITY_DISTANCE_NO_ALLOC.getDefault());
-        assertEquals(false, CompiliumConfig.FONT_WIDTH_CACHE.getDefault());
-        assertEquals(false, CompiliumConfig.STRING_SPLITTER_WIDTH_NO_ALLOC.getDefault());
-        assertEquals(false, CompiliumConfig.STRING_SPLITTER_EXTENDED_NO_ALLOC.getDefault());
-        assertEquals(false, CompiliumConfig.ENTITY_NAME_TAG_NO_ALLOC.getDefault());
+        // Core Quality-Preserving Optimizations (safe defaults enabled in V1.1.0-dev.1)
+        assertEquals(true, CompiliumConfig.SKIP_EMPTY_PARTICLE_BUCKETS.getDefault());
+        assertEquals(true, CompiliumConfig.PARTICLE_PROVIDER_CACHE.getDefault());
+        assertEquals(true, CompiliumConfig.ENTITY_CULLING_NO_ALLOC.getDefault());
+        assertEquals(true, CompiliumConfig.BLOCK_ENTITY_DISTANCE_NO_ALLOC.getDefault());
+        assertEquals(true, CompiliumConfig.FONT_WIDTH_CACHE.getDefault());
+        assertEquals(true, CompiliumConfig.STRING_SPLITTER_WIDTH_NO_ALLOC.getDefault());
+        assertEquals(true, CompiliumConfig.STRING_SPLITTER_EXTENDED_NO_ALLOC.getDefault());
+        assertEquals(true, CompiliumConfig.ENTITY_NAME_TAG_NO_ALLOC.getDefault());
 
         // Adaptive Controller & Permissions
         assertEquals(false, CompiliumConfig.ADAPTIVE_ENABLED.getDefault());

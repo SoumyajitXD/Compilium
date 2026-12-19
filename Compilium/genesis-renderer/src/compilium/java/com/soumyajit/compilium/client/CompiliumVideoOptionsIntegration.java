@@ -20,6 +20,7 @@ import me.jellysquid.mods.sodium.client.gui.options.control.SliderControl;
 import me.jellysquid.mods.sodium.client.gui.options.control.TickBoxControl;
 import net.minecraft.network.chat.Component;
 import org.embeddedt.embeddium.api.OptionGUIConstructionEvent;
+import org.embeddedt.embeddium.client.gui.options.OptionIdentifier;
 import org.embeddedt.embeddium.render.ShaderModBridge;
 
 import java.util.ArrayList;
@@ -205,7 +206,7 @@ public final class CompiliumVideoOptionsIntegration {
                 .add(intSlider("Full Moon Brightness (Max)", "Maximum night ambient brightness during a full moon.", "darkness.fullMoonBrightness", 0, 100, 1, "%", OptionImpact.LOW, !shadersActive))
                 .build());
 
-        return new OptionPage(Component.literal("True Darkness"), ImmutableList.copyOf(groups));
+        return new OptionPage(OptionIdentifier.create("compilium", "true_darkness"), Component.literal("True Darkness"), ImmutableList.copyOf(groups));
     }
 
     public static OptionPage entityCullingPage() {
@@ -232,7 +233,7 @@ public final class CompiliumVideoOptionsIntegration {
                 .add(pctDoubleSlider("Item Entity Scale", "Distance multiplier for dropped items and XP orbs.", "rendering.itemEntityScale", 25, 100, 5))
                 .build());
 
-        return new OptionPage(Component.literal("Entity Culling"), ImmutableList.copyOf(groups));
+        return new OptionPage(OptionIdentifier.create("compilium", "entity_culling"), Component.literal("Entity Culling"), ImmutableList.copyOf(groups));
     }
 
     public static OptionPage graphicsExtrasPage() {
@@ -276,7 +277,7 @@ public final class CompiliumVideoOptionsIntegration {
                 .add(boolOption("Portal Particles", "Allow nether/reverse portal particles.", "extras.portalParticlesEnabled", OptionImpact.LOW))
                 .build());
 
-        return new OptionPage(Component.literal("Graphics Extras"), ImmutableList.copyOf(groups));
+        return new OptionPage(OptionIdentifier.create("compilium", "graphics_extras"), Component.literal("Graphics Extras"), ImmutableList.copyOf(groups));
     }
 
     public static OptionPage performanceHudPage() {
@@ -322,7 +323,7 @@ public final class CompiliumVideoOptionsIntegration {
                 .add(boolOption("Hide on F1", "Hide Performance HUD when F1 hides vanilla HUD.", "extras.hudHideOnF1", OptionImpact.LOW))
                 .build());
 
-        return new OptionPage(Component.literal("HUD & Debug"), ImmutableList.copyOf(groups));
+        return new OptionPage(OptionIdentifier.create("compilium", "hud_and_debug"), Component.literal("HUD & Debug"), ImmutableList.copyOf(groups));
     }
 
     public static OptionPage adaptiveAndOptimizationsPage() {
@@ -332,7 +333,7 @@ public final class CompiliumVideoOptionsIntegration {
                 .add(enumOption(
                         "compilium.adaptive.profile",
                         "Performance Profile",
-                        "Select Compilium behavioral profile (Conservative, Balanced, Performance, Aggressive, Custom).",
+                        "Behavioral policy (quality budget, cooldown, exploration). Independent of Target FPS. Does NOT auto-enable Adaptive Controller or action permissions.",
                         PerformanceProfile.class,
                         new Component[]{
                                 Component.literal("Conservative"), Component.literal("Balanced"),
@@ -344,20 +345,39 @@ public final class CompiliumVideoOptionsIntegration {
                 ))
                 .add(OptionImpl.createBuilder(int.class, CompiliumOptionStorage.INSTANCE)
                         .setName(Component.literal("Target FPS"))
-                        .setTooltip(Component.literal("Adaptive controller target frame rate (20-240 FPS; distinct from Max Framerate cap). Custom values switch Profile to Custom."))
+                        .setTooltip(Component.literal("Adaptive controller target frame rate (20-240 FPS; distinct from Max Framerate cap). Preserves your selected Performance Profile."))
                         .setControl(opt -> new SliderControl(opt, 20, 240, 5, v -> Component.literal(v + " FPS")))
-                        .setBinding((v, val) -> {
-                            v.set("adaptive.targetFps", val);
-                            v.set("general.profile", PerformanceProfile.forTarget(val).name());
-                        }, v -> v.getInt("adaptive.targetFps"))
+                        .setBinding((v, val) -> v.set("adaptive.targetFps", val), v -> v.getInt("adaptive.targetFps"))
                         .setImpact(OptionImpact.MEDIUM)
                         .build())
-                .add(boolOption("Frame Diagnostics", "Record frame timings (required for adaptive engine).", "general.developmentDiagnostics", OptionImpact.LOW))
-                .add(boolOption("Adaptive Controller", "Enable experimental adaptive performance engine.", "adaptive.enabled", OptionImpact.HIGH))
+                .add(boolOption("Frame Diagnostics", "Record detailed frame timings for the Performance HUD and benchmarks.", "general.developmentDiagnostics", OptionImpact.LOW))
+                .add(boolOption("Adaptive Controller", "Enable CAIE adaptive performance engine (operates autonomously when at least one action is permitted below).", "adaptive.enabled", OptionImpact.HIGH))
                 .add(boolOption("Persistent Learning", "Save anonymous local adaptive learning state.", "adaptive.persistLearning", OptionImpact.LOW))
                 .build());
 
-        return new OptionPage(Component.literal("Adaptive Engine"), ImmutableList.copyOf(groups));
+        groups.add(OptionGroup.createBuilder()
+                .add(boolOption("Allow Ambient Particles", "Permit CAIE to temporarily reduce cosmetic ambient particle budget under load.", "adaptive.allowAmbientParticles", OptionImpact.LOW))
+                .add(boolOption("Allow Entity Distance", "Permit CAIE to temporarily scale entity render distance under entity load.", "adaptive.allowEntityDistance", OptionImpact.MEDIUM))
+                .add(boolOption("Allow Cloud Distance", "Permit CAIE to temporarily reduce Embeddium cloud render distance.", "adaptive.allowCloudDistance", OptionImpact.LOW))
+                .add(boolOption("Allow Section Distance", "Permit CAIE to temporarily trim Embeddium chunk-section render distance.", "adaptive.allowSectionDistance", OptionImpact.HIGH))
+                .add(boolOption("Allow Entity Shadows", "Permit CAIE to temporarily disable vanilla entity ground shadows under entity load.", "adaptive.allowEntityShadows", OptionImpact.LOW))
+                .add(boolOption("Allow Block Entity Distance", "Permit CAIE to temporarily scale block-entity view distance.", "adaptive.allowBlockEntityDistance", OptionImpact.MEDIUM))
+                .add(boolOption("Allow Texture Animations", "Permit CAIE to temporarily throttle animated texture atlas uploads.", "adaptive.allowTextureAnimations", OptionImpact.LOW))
+                .add(boolOption("Allow Ambient Ticks", "Permit CAIE to temporarily reduce client ambient block particle ticks.", "adaptive.allowAmbientTicks", OptionImpact.LOW))
+                .add(boolOption("Allow Diagnostic Throttling", "Permit CAIE to throttle its own frame-prediction cadence.", "adaptive.allowDiagnosticThrottling", OptionImpact.LOW))
+                .build());
+
+        groups.add(OptionGroup.createBuilder()
+                .add(intSlider("Min Ambient Particle Budget", "Lowest ambient particle admissions per tick permitted to CAIE.", "adaptive.minimumAmbientParticleBudget", 0, 512, 8, "", OptionImpact.LOW))
+                .add(pctDoubleSlider("Min Entity Distance Scale", "Lowest temporary entity distance scale permitted to CAIE.", "adaptive.minimumEntityDistance", 25, 100, 5))
+                .add(intSlider("Min Cloud Distance", "Lowest temporary cloud render distance permitted to CAIE.", "adaptive.minimumCloudChunks", 1, 32, 1, " chunks", OptionImpact.LOW))
+                .add(pctDoubleSlider("Min Section Distance Scale", "Lowest temporary chunk-section distance factor permitted to CAIE.", "adaptive.minimumSectionScale", 50, 100, 5))
+                .add(pctDoubleSlider("Min Block Entity Scale", "Lowest temporary block-entity view distance scale permitted to CAIE.", "adaptive.minimumBlockEntityScale", 25, 100, 5))
+                .add(intSlider("Max Texture Anim Interval", "Highest texture animation tick interval permitted to CAIE (1=normal, 4=quarter).", "adaptive.maxTextureAnimationInterval", 1, 8, 1, "x", OptionImpact.LOW))
+                .add(pctDoubleSlider("Min Ambient Tick Scale", "Lowest client ambient tick scale permitted to CAIE.", "adaptive.minimumAmbientTickScale", 25, 100, 5))
+                .build());
+
+        return new OptionPage(OptionIdentifier.create("compilium", "adaptive_engine"), Component.literal("Adaptive Engine"), ImmutableList.copyOf(groups));
     }
 
     public static OptionGroup createAdvancedOptimizationsGroup() {
@@ -454,12 +474,7 @@ public final class CompiliumVideoOptionsIntegration {
                 .setName(Component.literal(name))
                 .setTooltip(Component.literal(tooltip))
                 .setControl(opt -> new CyclingControl<>(opt, enumClass, labels))
-                .setBinding((v, val) -> {
-                    v.set(key, val.name());
-                    if ("general.profile".equals(key) && val instanceof PerformanceProfile p && p.targetFps() > 0) {
-                        v.set("adaptive.targetFps", p.targetFps());
-                    }
-                }, v -> parser.apply(v.getString(key)))
+                .setBinding((v, val) -> v.set(key, val.name()), v -> parser.apply(v.getString(key)))
                 .setImpact(impact)
                 .build();
     }

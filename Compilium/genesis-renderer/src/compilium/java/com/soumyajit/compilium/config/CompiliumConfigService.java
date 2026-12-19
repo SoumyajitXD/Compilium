@@ -1,5 +1,7 @@
 package com.soumyajit.compilium.config;
 
+import com.soumyajit.compilium.compatibility.FeatureCompatibilityRegistry;
+import com.soumyajit.compilium.compatibility.ModCompatibility;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -428,5 +430,99 @@ public final class CompiliumConfigService {
                     reloadRequired
             );
         }
+    }
+
+    public static final List<String> RECOMMENDED_OPTIMIZATION_KEYS = List.of(
+            "optimization.skipEmptyParticleBuckets",
+            "optimization.particleProviderCache",
+            "optimization.entityCullingNoAlloc",
+            "optimization.blockEntityDistanceNoAlloc",
+            "optimization.fontWidthCache",
+            "optimization.stringSplitterWidthNoAlloc",
+            "optimization.stringSplitterExtendedNoAlloc",
+            "optimization.entityNameTagNoAlloc"
+    );
+
+    public record RecommendationResult(
+            List<String> enabledKeys,
+            List<String> alreadyEnabledKeys,
+            List<String> compatibilityRestrictedKeys,
+            List<String> restartRequiredKeys,
+            CommitResult commitResult
+    ) { }
+
+    /**
+     * Stages all compatible, quality-preserving core optimizations into the given transactional
+     * {@link EditSession} without altering visual quality or adaptive permissions.
+     * Supports Apply, Cancel, and rollback via the caller's session.
+     */
+    public static RecommendationResult stageRecommendedOptimizations(
+            EditSession edit,
+            ModCompatibility.EnvironmentSnapshot env
+    ) {
+        Objects.requireNonNull(edit, "edit");
+        ModCompatibility.OculusState oculus = env != null ? env.oculusState() : ModCompatibility.OculusState.ABSENT;
+        List<String> enabled = new ArrayList<>();
+        List<String> alreadyEnabled = new ArrayList<>();
+        List<String> restricted = new ArrayList<>();
+        List<String> restartReq = new ArrayList<>();
+
+        for (String key : RECOMMENDED_OPTIMIZATION_KEYS) {
+            String featureId = featureIdForOptimizationKey(key);
+            FeatureCompatibilityRegistry.FeatureStatus st = FeatureCompatibilityRegistry.evaluate(
+                    featureId, true, true, false, true, true, oculus, env);
+            if (!st.effective()) {
+                restricted.add(key);
+                continue;
+            }
+            if (edit.getBoolean(key)) {
+                alreadyEnabled.add(key);
+            } else {
+                edit.set(key, true);
+                enabled.add(key);
+            }
+            CompiliumConfigSchema.SettingDefinition def = CompiliumConfigSchema.definition(key);
+            if (def != null && def.applyPolicy() == CompiliumConfigSchema.ApplyPolicy.RESTART_REQUIRED) {
+                restartReq.add(key);
+            }
+        }
+        return new RecommendationResult(
+                List.copyOf(enabled),
+                List.copyOf(alreadyEnabled),
+                List.copyOf(restricted),
+                List.copyOf(restartReq),
+                null
+        );
+    }
+
+    /**
+     * Applies recommended quality-preserving optimizations atomically via a transactional {@link EditSession}.
+     */
+    public RecommendationResult applyRecommendedOptimizations(ModCompatibility.EnvironmentSnapshot env)
+            throws IOException, ConfigTransactions.ConflictException, ConfigTransactions.ApplyException {
+        EditSession edit = beginEdit();
+        RecommendationResult staged = stageRecommendedOptimizations(edit, env);
+        CommitResult commit = edit.isDirty() ? edit.apply() : null;
+        return new RecommendationResult(
+                staged.enabledKeys(),
+                staged.alreadyEnabledKeys(),
+                staged.compatibilityRestrictedKeys(),
+                staged.restartRequiredKeys(),
+                commit
+        );
+    }
+
+    private static String featureIdForOptimizationKey(String key) {
+        return switch (key) {
+            case "optimization.skipEmptyParticleBuckets" -> "skip_empty_particle_buckets";
+            case "optimization.particleProviderCache" -> "particle_provider_cache";
+            case "optimization.entityCullingNoAlloc" -> "entity_culling_no_alloc";
+            case "optimization.blockEntityDistanceNoAlloc" -> "block_entity_distance_no_alloc";
+            case "optimization.fontWidthCache" -> "font_width_cache";
+            case "optimization.stringSplitterWidthNoAlloc" -> "string_splitter_width_no_alloc";
+            case "optimization.stringSplitterExtendedNoAlloc" -> "string_splitter_extended_no_alloc";
+            case "optimization.entityNameTagNoAlloc" -> "entity_name_tag_no_alloc";
+            default -> key;
+        };
     }
 }

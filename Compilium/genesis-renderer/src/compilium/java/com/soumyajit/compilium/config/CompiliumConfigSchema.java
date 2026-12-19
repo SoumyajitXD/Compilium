@@ -102,22 +102,22 @@ public final class CompiliumConfigSchema {
         reg(map, "adaptive.targetFps", ValueType.INT, 60, 20, 240, Category.GENERAL, ApplyPolicy.LIVE,
                 "Target frame rate for the adaptive controller.");
 
-        // Performance (quality-preserving optimizations)
-        reg(map, "optimization.skipEmptyParticleBuckets", ValueType.BOOLEAN, false, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
+        // Performance (quality-preserving optimizations; enabled by default, gated by compatibility)
+        reg(map, "optimization.skipEmptyParticleBuckets", ValueType.BOOLEAN, true, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
                 "Skip empty verified vanilla particle render-type buckets before shader/texture setup.");
-        reg(map, "optimization.particleProviderCache", ValueType.BOOLEAN, false, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
+        reg(map, "optimization.particleProviderCache", ValueType.BOOLEAN, true, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
                 "Cache ParticleType->ParticleProvider lookups.");
-        reg(map, "optimization.entityCullingNoAlloc", ValueType.BOOLEAN, false, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
+        reg(map, "optimization.entityCullingNoAlloc", ValueType.BOOLEAN, true, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
                 "Eliminate per-entity AABB.inflate(0.5) heap allocations during frustum culling.");
-        reg(map, "optimization.blockEntityDistanceNoAlloc", ValueType.BOOLEAN, false, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
+        reg(map, "optimization.blockEntityDistanceNoAlloc", ValueType.BOOLEAN, true, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
                 "Eliminate per-block-entity Vec3.atCenterOf allocation in distance checks.");
-        reg(map, "optimization.fontWidthCache", ValueType.BOOLEAN, false, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
+        reg(map, "optimization.fontWidthCache", ValueType.BOOLEAN, true, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
                 "Bounded, render-thread-confined cache for Font.width(String) measurements.");
-        reg(map, "optimization.stringSplitterWidthNoAlloc", ValueType.BOOLEAN, false, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
+        reg(map, "optimization.stringSplitterWidthNoAlloc", ValueType.BOOLEAN, true, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
                 "Eliminate MutableFloat and lambda allocations in StringSplitter.stringWidth.");
-        reg(map, "optimization.stringSplitterExtendedNoAlloc", ValueType.BOOLEAN, false, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
+        reg(map, "optimization.stringSplitterExtendedNoAlloc", ValueType.BOOLEAN, true, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
                 "Eliminate allocations in StringSplitter.plainTailByWidth and componentStyleAtWidth.");
-        reg(map, "optimization.entityNameTagNoAlloc", ValueType.BOOLEAN, false, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
+        reg(map, "optimization.entityNameTagNoAlloc", ValueType.BOOLEAN, true, 0, 0, Category.PERFORMANCE, ApplyPolicy.LIVE,
                 "Avoid Component.getString() StringBuilder allocation for EntityRenderer.renderNameTag.");
 
         // Quality (manual rendering trade-offs and exemptions)
@@ -148,7 +148,7 @@ public final class CompiliumConfigSchema {
 
         // Adaptive Engine (controller, permissions, overrides, locks)
         reg(map, "adaptive.enabled", ValueType.BOOLEAN, false, 0, 0, Category.ADAPTIVE, ApplyPolicy.LIVE,
-                "Enable experimental adaptive controller (requires frame diagnostics and permissions).");
+                "Enable experimental adaptive controller (requires at least one permitted action).");
         reg(map, "adaptive.persistLearning", ValueType.BOOLEAN, false, 0, 0, Category.ADAPTIVE, ApplyPolicy.LIVE,
                 "Allow local storage of anonymous adaptive learning state.");
         reg(map, "adaptive.allowExploration", ValueType.BOOLEAN, true, 0, 0, Category.ADAPTIVE, ApplyPolicy.RESTART_REQUIRED,
@@ -504,23 +504,8 @@ public final class CompiliumConfigSchema {
             }
         }
 
-        // Cross-setting constraints
-        Object targetObj = values.get("adaptive.targetFps");
-        Object profileObj = values.get("general.profile");
-        if (profileObj instanceof String profileStr && targetObj instanceof Integer targetFps) {
-            String upper = profileStr.trim().toUpperCase(Locale.ROOT);
-            if (!"CUSTOM".equals(upper)) {
-                try {
-                    PerformanceProfile p = PerformanceProfile.valueOf(upper);
-                    if (p.targetFps() > 0 && p.targetFps() != targetFps) {
-                        errors.add("Preset profile " + p.name() + " requires adaptive.targetFps=" + p.targetFps() + " (or use CUSTOM)");
-                    }
-                } catch (IllegalArgumentException ignored) {
-                    // Already reported above
-                }
-            }
-        }
-
+        // Cross-setting constraints: general.profile (policy) and adaptive.targetFps (target FPS)
+        // are independent so changing target FPS never silently erases profile policy settings.
         Object adaptiveParticleMin = values.get("adaptive.minimumAmbientParticleBudget");
         Object manualParticleBudget = values.get("rendering.cosmeticParticleBudget");
         Object manualParticleLimit = values.get("rendering.limitCosmeticParticles");

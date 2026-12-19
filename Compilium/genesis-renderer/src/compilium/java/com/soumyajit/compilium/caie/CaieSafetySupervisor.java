@@ -29,6 +29,15 @@ public final class CaieSafetySupervisor {
     private int consecutiveOverheadTicks;
     private int consecutiveRollbackFailures;
     private boolean tripped;
+    private long oscillationAt;
+    private boolean oscillation;
+
+    public boolean recoverOscillation(long now, boolean cleanAndReversed) {
+        if (!tripped || !oscillation || !cleanAndReversed || now - oscillationAt < 60_000_000_000L)
+            return false;
+        reset();
+        return true;
+    }
     private String lastSafetyTripReason = "none";
 
     public CaieSafetySupervisor() {
@@ -161,6 +170,8 @@ public final class CaieSafetySupervisor {
         }
         if (recent >= maxOscillations) {
             trip("action oscillation (rapid apply/rollback cycles)");
+            oscillationAt = nowNanos;
+            oscillation = true;
         }
         return !tripped;
     }
@@ -179,11 +190,13 @@ public final class CaieSafetySupervisor {
     }
 
     public void trip(String reason) {
+        oscillation = false;
         this.tripped = true;
         this.lastSafetyTripReason = (reason == null || reason.isBlank()) ? "safety trip" : reason;
     }
 
     public void reset() {
+        oscillation = false;
         tripped = false;
         lastSafetyTripReason = "none";
         consecutiveInvalidTelemetry = 0;

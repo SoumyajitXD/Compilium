@@ -19,7 +19,7 @@ tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
 }
 
-version = "1.0.0"
+version = "1.0.1"
 group = "maven_group"()
 println("Embeddium: $version")
 
@@ -201,6 +201,10 @@ tasks.named<Jar>("jar").configure {
     }
 
     manifest {
+        attributes["Specification-Title"] = "compilium"
+        attributes["Specification-Version"] = "1"
+        attributes["Implementation-Title"] = "compilium"
+        attributes["Implementation-Version"] = project.version.toString()
         attributes["MixinConfigs"] = mixin.configs.map { it.joinToString(",") }
     }
 }

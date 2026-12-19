@@ -102,14 +102,14 @@ class CompiliumConfigServiceIntegrationTest {
 
         // Regression for Dev.17 unsafe publication: staging + failed write must NOT mutate live consumers.
         var session = service.beginEdit();
-        session.set("optimization.skipEmptyParticleBuckets", true);
+        session.set("optimization.skipEmptyParticleBuckets", false);
         session.set("adaptive.targetFps", 90);
         session.set("general.profile", "PERFORMANCE");
         store.failWrites = true;
 
         assertThrows(IOException.class, session::apply);
-        assertFalse(service.committed().skipEmptyParticleBuckets());
-        assertFalse(service.effective().skipEmptyParticleBuckets());
+        assertTrue(service.committed().skipEmptyParticleBuckets());
+        assertTrue(service.effective().skipEmptyParticleBuckets());
         assertEquals(60, service.effective().targetFps());
         assertFalse(ParticleRenderOptimizer.isSkipEmptyBucketsEnabled());
         assertEquals(0L, observed.get().revision());
@@ -162,20 +162,20 @@ class CompiliumConfigServiceIntegrationTest {
         var s1 = service.beginEdit();
         var s2 = service.beginEdit();
 
-        s1.set("optimization.fontWidthCache", true);
+        s1.set("optimization.fontWidthCache", false);
         s1.apply();
 
-        s2.set("optimization.fontWidthCache", false);
+        s2.set("optimization.fontWidthCache", true);
         assertThrows(ConfigTransactions.ConflictException.class, s2::apply);
 
         // External file modification
         var s3 = service.beginEdit();
-        s3.set("optimization.entityNameTagNoAlloc", true);
+        s3.set("optimization.entityNameTagNoAlloc", false);
         Path settingsFile = dir.resolve(CompiliumConfigService.SETTINGS_FILE_NAME);
         ConfigTransactions.AtomicFileStore external = new ConfigTransactions.AtomicFileStore(settingsFile);
         var extSnap = service.committed();
         var extMap = new java.util.LinkedHashMap<>(extSnap.asMap());
-        extMap.put("optimization.particleProviderCache", true);
+        extMap.put("optimization.particleProviderCache", false);
         external.write(CompiliumConfigSnapshot.validated(2, 99, extMap, extSnap.unknownFields()).toTransactionSnapshot());
 
         assertThrows(ConfigTransactions.ConflictException.class, s3::apply);
@@ -185,21 +185,21 @@ class CompiliumConfigServiceIntegrationTest {
     void cancelResetAndRestoreDefaultsBehaveSafely(@TempDir Path dir) throws Exception {
         CompiliumConfigService service = CompiliumConfigService.openDirectory(dir);
         var setup = service.beginEdit();
-        setup.set("optimization.skipEmptyParticleBuckets", true);
+        setup.set("optimization.skipEmptyParticleBuckets", false);
         setup.apply();
 
         var edit = service.beginEdit();
-        edit.set("optimization.skipEmptyParticleBuckets", false);
+        edit.set("optimization.skipEmptyParticleBuckets", true);
         assertTrue(edit.isDirty());
         edit.resetEdits();
         assertFalse(edit.isDirty());
-        assertTrue(edit.getBoolean("optimization.skipEmptyParticleBuckets"));
+        assertFalse(edit.getBoolean("optimization.skipEmptyParticleBuckets"));
 
         edit.stageDefaults();
         assertTrue(edit.isDirty());
-        assertFalse(edit.getBoolean("optimization.skipEmptyParticleBuckets"));
+        assertTrue(edit.getBoolean("optimization.skipEmptyParticleBuckets"));
         // Committed snapshot is untouched until apply
-        assertTrue(service.committed().skipEmptyParticleBuckets());
+        assertFalse(service.committed().skipEmptyParticleBuckets());
 
         edit.cancel();
         assertThrows(IllegalStateException.class, () -> edit.set("optimization.skipEmptyParticleBuckets", false));
@@ -262,10 +262,10 @@ class CompiliumConfigServiceIntegrationTest {
     void corruptionRecoveryFromBackupAndDoubleCorruptionFailure(@TempDir Path dir) throws Exception {
         CompiliumConfigService service = CompiliumConfigService.openDirectory(dir);
         var s1 = service.beginEdit();
-        s1.set("optimization.skipEmptyParticleBuckets", true);
+        s1.set("optimization.skipEmptyParticleBuckets", false);
         s1.apply();
         var s2 = service.beginEdit();
-        s2.set("optimization.fontWidthCache", true);
+        s2.set("optimization.fontWidthCache", false);
         s2.apply();
 
         Path settings = dir.resolve(CompiliumConfigService.SETTINGS_FILE_NAME);
@@ -273,7 +273,7 @@ class CompiliumConfigServiceIntegrationTest {
 
         CompiliumConfigService recovered = CompiliumConfigService.openDirectory(dir);
         assertTrue(recovered.startupReport().recoveredFromBackup());
-        assertTrue(recovered.committed().skipEmptyParticleBuckets());
+        assertFalse(recovered.committed().skipEmptyParticleBuckets());
 
         // Corrupt both primary and backup -> explicit failure without silent overwrite
         Files.writeString(settings, "BROKEN_PRIMARY", StandardCharsets.UTF_8);
@@ -333,17 +333,17 @@ class CompiliumConfigServiceIntegrationTest {
         CompiliumConfigService service = CompiliumConfigService.withStore(store);
         AtomicBoolean failFirst = new AtomicBoolean(true);
         service.addListener((eff, com) -> {
-            if (eff.skipEmptyParticleBuckets() && failFirst.getAndSet(false)) {
+            if (!eff.skipEmptyParticleBuckets() && failFirst.getAndSet(false)) {
                 throw new IllegalStateException("simulated runtime hook failure");
             }
         });
 
         var edit = service.beginEdit();
-        edit.set("optimization.skipEmptyParticleBuckets", true);
+        edit.set("optimization.skipEmptyParticleBuckets", false);
         ConfigTransactions.ApplyException ex = assertThrows(ConfigTransactions.ApplyException.class, edit::apply);
         assertFalse(ex.recoveryRequired());
-        assertFalse(service.committed().skipEmptyParticleBuckets());
-        assertFalse(service.effective().skipEmptyParticleBuckets());
+        assertTrue(service.committed().skipEmptyParticleBuckets());
+        assertTrue(service.effective().skipEmptyParticleBuckets());
 
         // If rollback also fails, recoveryRequired locks further edits
         InMemoryFailingStore store2 = new InMemoryFailingStore();
@@ -352,7 +352,7 @@ class CompiliumConfigServiceIntegrationTest {
             throw new IllegalStateException("always fails");
         });
         var edit2 = service2.beginEdit();
-        edit2.set("optimization.skipEmptyParticleBuckets", true);
+        edit2.set("optimization.skipEmptyParticleBuckets", false);
         ConfigTransactions.ApplyException ex2 = assertThrows(ConfigTransactions.ApplyException.class, edit2::apply);
         assertTrue(ex2.recoveryRequired());
         assertTrue(service2.recoveryRequired());
@@ -392,27 +392,27 @@ class CompiliumConfigServiceIntegrationTest {
 
         service.addListener((eff, com) -> {
             // While listener runs, service.effective()/committed() must still reflect the last published state.
-            if (service.effective().skipEmptyParticleBuckets()) {
+            if (!service.effective().skipEmptyParticleBuckets()) {
                 sawSpeculativeInService.set(true);
             }
-            if (eff.skipEmptyParticleBuckets() && failFirst.getAndSet(false)) {
+            if (!eff.skipEmptyParticleBuckets() && failFirst.getAndSet(false)) {
                 throw new IllegalStateException("listener boom");
             }
         });
 
         var edit = service.beginEdit();
-        edit.set("optimization.skipEmptyParticleBuckets", true);
+        edit.set("optimization.skipEmptyParticleBuckets", false);
         assertThrows(ConfigTransactions.ApplyException.class, edit::apply);
         assertFalse(sawSpeculativeInService.get(), "Speculative snapshot must not be visible before all listeners succeed");
         assertEquals(initialRev, service.committed().revision(), "Rollback must preserve revision number");
-        assertFalse(service.effective().skipEmptyParticleBuckets());
+        assertTrue(service.effective().skipEmptyParticleBuckets());
 
         // Subsequent valid edit should succeed cleanly without revision desync.
         var edit2 = service.beginEdit();
-        edit2.set("optimization.skipEmptyParticleBuckets", true);
+        edit2.set("optimization.skipEmptyParticleBuckets", false);
         var result = edit2.apply();
         assertEquals(initialRev + 1, result.revision());
-        assertTrue(service.effective().skipEmptyParticleBuckets());
+        assertFalse(service.effective().skipEmptyParticleBuckets());
     }
 
     @Test
@@ -423,7 +423,7 @@ class CompiliumConfigServiceIntegrationTest {
         edit1.set("general.profile", "CUSTOM");
         edit1.apply();
         var edit2 = service.beginEdit();
-        edit2.set("optimization.skipEmptyParticleBuckets", true);
+        edit2.set("optimization.skipEmptyParticleBuckets", false);
         edit2.apply();
 
         Path settings = dir.resolve(CompiliumConfigService.SETTINGS_FILE_NAME);

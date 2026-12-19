@@ -1,5 +1,6 @@
 package com.soumyajit.compilium.optimization;
 
+import com.soumyajit.compilium.diagnostics.RenderHotspotCounters;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -17,7 +18,6 @@ public final class FontWidthCache {
 
     private final String[] keys = new String[CAPACITY];
     private final int[] widths = new int[CAPACITY];
-    private final boolean[] occupied = new boolean[CAPACITY];
     private final AtomicBoolean pendingInvalidate = new AtomicBoolean();
     private Thread ownerThread;
     private boolean lastCallWasHit;
@@ -39,18 +39,23 @@ public final class FontWidthCache {
             return -1;
         }
         int slot = slot(text);
-        if (occupied[slot] && text.equals(keys[slot])) {
+        String k0 = keys[slot];
+        if (k0 == text || (k0 != null && text.equals(k0))) {
             hits++;
+            RenderHotspotCounters.recordFontCacheHit();
             lastCallWasHit = true;
             return widths[slot];
         }
         int second = (slot + 1) & MASK;
-        if (occupied[second] && text.equals(keys[second])) {
+        String k1 = keys[second];
+        if (k1 == text || (k1 != null && text.equals(k1))) {
             hits++;
+            RenderHotspotCounters.recordFontCacheHit();
             lastCallWasHit = true;
             return widths[second];
         }
         misses++;
+        RenderHotspotCounters.recordFontCacheMiss();
         lastCallWasHit = false;
         return -1;
     }
@@ -73,16 +78,15 @@ public final class FontWidthCache {
             return;
         }
         int slot = slot(text);
-        if (!occupied[slot] || text.equals(keys[slot])) {
+        String k0 = keys[slot];
+        if (k0 == null || k0 == text || text.equals(k0)) {
             keys[slot] = text;
             widths[slot] = width;
-            occupied[slot] = true;
             return;
         }
         int second = (slot + 1) & MASK;
         keys[second] = text;
         widths[second] = width;
-        occupied[second] = true;
     }
 
     /**
@@ -112,7 +116,6 @@ public final class FontWidthCache {
 
     private void clearArrays() {
         Arrays.fill(keys, null);
-        Arrays.fill(occupied, false);
     }
 
     private static int slot(String text) {

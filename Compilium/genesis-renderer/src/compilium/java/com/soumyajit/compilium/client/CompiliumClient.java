@@ -4,16 +4,21 @@ import com.soumyajit.compilium.Compilium;
 import com.soumyajit.compilium.caie.AdaptiveController;
 import com.soumyajit.compilium.caie.AdaptiveEngine;
 import com.soumyajit.compilium.caie.CaieOverheadTracker;
+import com.soumyajit.compilium.caie.CaieStatusResolver;
 import com.soumyajit.compilium.caie.HardwareCapabilityProfile;
 import com.soumyajit.compilium.caie.LearningPersistence;
+import com.soumyajit.compilium.compatibility.AdaptiveFeatureRegistry;
 import com.soumyajit.compilium.compatibility.FeatureCompatibilityRegistry;
 import com.soumyajit.compilium.compatibility.ModCompatibility;
 import com.soumyajit.compilium.config.CompiliumConfig;
 import com.soumyajit.compilium.config.CompiliumConfigService;
 import com.soumyajit.compilium.config.CompiliumConfigSnapshot;
 import com.soumyajit.compilium.config.PerformanceProfile;
+import com.soumyajit.compilium.diagnostics.BenchmarkCaptureSession;
 import com.soumyajit.compilium.diagnostics.FrameTimeRecorder;
 import com.soumyajit.compilium.diagnostics.FrameTimeStatistics;
+import com.soumyajit.compilium.diagnostics.PerformanceHudFormatter;
+import com.soumyajit.compilium.diagnostics.RenderHotspotCounters;
 import com.soumyajit.compilium.extras.BorderlessFullscreenController;
 import com.soumyajit.compilium.extras.DisplayOptions.FullscreenMode;
 import com.soumyajit.compilium.integration.embeddium.EmbeddiumIntegration;
@@ -70,9 +75,10 @@ public final class CompiliumClient {
     private static FrameTimeRecorder frameTimes;
     private static Object telemetryLevel;
     private static AdaptiveEngine adaptiveEngine;
-    private static DiagnosticAdaptiveRuntime adaptiveRuntime;
-    private static int runtimeTargetFps;
-    private static String runtimeProfileName = "BALANCED";
+    private static volatile CaieLifecycle.Settings caieSettings =
+            CaieLifecycle.Settings.from(CompiliumConfigSnapshot.defaults());
+    private static final CaieLifecycle caie = new CaieLifecycle(System::nanoTime,
+            CompiliumClient::createAdaptiveRuntime, CompiliumClient::retireAdaptiveRuntime);
     private static LearningPersistence persistence;
     private static Map<String, AdaptiveController.Estimate> learning = Map.of();
     private static boolean learningLoaded, resetPending, storageFailed;
@@ -81,6 +87,8 @@ public final class CompiliumClient {
     private static final BoundedTaskScheduler maintenanceScheduler = new BoundedTaskScheduler(
             16, ex -> Compilium.LOGGER.warn("Compilium maintenance task failed: {}", ex.toString()));
     private static volatile String lastExportPath = "";
+    private static final BenchmarkCaptureSession benchmarkCapture = new BenchmarkCaptureSession();
+    private static volatile boolean benchmarkExportPending;
     private static KeyMapping toggleHudKey;
     private static KeyMapping zoomKey;
     private static volatile boolean zoomEnabled = true;
@@ -150,13 +158,39 @@ public final class CompiliumClient {
         }
     }
 
+    private static int timerPipeline, timerDistance;
+    private static boolean timerAvailable;
+    private static ModCompatibility.OculusState timerState;
+    private static Object timerWorld;
+
     private static void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.START && configReady) {
+
             // Continue checking shader state every render tick. Full version and
             // capability snapshots are only needed on a transition or while the
             // manual block-entity cap requires its existing per-tick evaluation.
-            if (!ModCompatibility.needsRenderTickSnapshot(lastOculusState,
-                    ModCompatibility.detectCurrentOculusState(), configuredBlockEntityCap)) return;
+            var shaderState = ModCompatibility.detectCurrentOculusState();
+            int pipeline = ModCompatibility.shaderPipelineGeneration(shaderState);
+            Minecraft game = Minecraft.getInstance();
+            int distance = game.options.getEffectiveRenderDistance();
+            boolean available = game.level != null && !game.isPaused() && game.screen == null
+                    && game.getOverlay() == null && game.isWindowActive();
+            if (timerState != shaderState || timerPipeline != pipeline || timerWorld != game.level
+                    || timerDistance != distance || timerAvailable != available) {
+                LwjglGpuTimerTelemetry.dispose();
+                if (frameTimes != null) frameTimes.reset();
+                if (timerDistance != distance) caie.rendererReloaded();
+                timerDistance = distance;
+                timerPipeline = pipeline;
+                timerState = shaderState;
+                timerAvailable = available;
+                timerWorld = game.level;
+            }
+            if (available) LwjglGpuTimerTelemetry.beginFrame();
+            if (caie.runtime() != null) {
+                caie.checkShaderContext(shaderState, pipeline);
+            }
+            if (!ModCompatibility.needsRenderTickSnapshot(lastOculusState, shaderState, configuredBlockEntityCap)) return;
             var env = captureEnvironment();
             boolean shaderChanged = env.shaderStateChanged();
             lastOculusState = env.oculusState();
@@ -167,6 +201,8 @@ public final class CompiliumClient {
                         "block_entity_distance_manual", true, true, false, true, true, env.oculusState(), env).effective();
                 BlockEntityDistanceOptimizer.setManualDistanceCapIfAllowed(configuredBlockEntityCap, beCapAllowed);
             }
+        } else if (event.phase == TickEvent.Phase.END && configReady) {
+            LwjglGpuTimerTelemetry.endFrame();
         }
     }
 
@@ -176,119 +212,114 @@ public final class CompiliumClient {
      * limiter wait; it is neither GPU execution time nor physical scanout time.
      */
     public static void onFramePresented(boolean rendered) {
-            // Retain and retry a failed reversal even when diagnostics have just
-            // been disabled. Never replace the runtime while it owns a mutation.
-            if (adaptiveRuntime != null && adaptiveRuntime.requiresRecovery()) {
-                adaptiveRuntime.stop(System.nanoTime());
-                if (adaptiveRuntime.requiresRecovery()) return;
-            }
-            // Revert adaptive changes even when a pause or loading screen makes
-            // the current frame ineligible for telemetry sampling.
-            if (adaptiveRuntime != null && (!configReady || !developmentDiagnosticsEnabled
-                    || !adaptiveEnabled || !anyAdaptiveAuthorized())) {
-                adaptiveRuntime.stop(System.nanoTime());
-                learning = adaptiveRuntime.snapshot();
-                saveLearning();
-                if (adaptiveRuntime.requiresRecovery()) return;
-                adaptiveRuntime = null;
-            }
-            if (configReady && (developmentDiagnosticsEnabled || CompiliumConfigService.effectiveOrDefaults().fpsOverlayEnabled())) {
-                if (frameTimes == null) {
-                    frameTimes = new FrameTimeRecorder(8192);
-                }
-                Minecraft mc = Minecraft.getInstance();
-                if (telemetryLevel != mc.level) {
-                    frameTimes.reset();
-                    telemetryLevel = mc.level;
-                    if (adaptiveEngine != null) adaptiveEngine.resetObservations();
-                }
-                if (!rendered || mc.isPaused() || mc.level == null || mc.getOverlay() != null || !mc.isWindowActive()) {
-                    if (adaptiveRuntime != null) {
-                        adaptiveRuntime.stop(System.nanoTime());
-                        learning = adaptiveRuntime.snapshot();
-                        saveLearning();
-                        if (!adaptiveRuntime.requiresRecovery()) adaptiveRuntime = null;
-                    }
-                    frameTimes.markDiscontinuity();
-                    return;
-                }
-                long now = System.nanoTime();
-                double intervalMs = frameTimes.recordNanos(now);
-                if (!Double.isFinite(intervalMs) || intervalMs <= 0.0D) {
-                    recordingFrames = true;
-                    return;
-                }
-                if (!developmentDiagnosticsEnabled) {
-                    if (adaptiveRuntime != null) {
-                        adaptiveRuntime.stop(now);
-                        learning = adaptiveRuntime.snapshot();
-                        saveLearning();
-                        if (!adaptiveRuntime.requiresRecovery()) adaptiveRuntime = null;
-                    }
-                    recordingFrames = true;
-                    return;
-                }
-                if (adaptiveEngine == null) adaptiveEngine = new AdaptiveEngine();
-                if (adaptiveEnabled && anyAdaptiveAuthorized()) {
-                    if (persistLearning && persistence == null) {
-                        if (adaptiveRuntime != null) {
-                            adaptiveRuntime.stop(now);
-                            if (adaptiveRuntime.requiresRecovery()) return;
-                            adaptiveRuntime = null;
-                        }
-                        persistence = new LearningPersistence(FMLPaths.CONFIGDIR.get().resolve("compilium-learning.dat"), fingerprint(),
-                                ex -> Compilium.LOGGER.warn("Compilium learning storage failed: {}", ex.toString()));
-                        learningLoaded = false;
-                    }
-                    if (persistence != null && !learningLoaded && persistence.loaded().isDone()) {
-                        if (persistence.loaded().isCompletedExceptionally()) {
-                            // An I/O failure is not evidence of an empty model; never overwrite it implicitly.
-                            storageFailed = true;
-                        } else learning = persistence.loaded().join();
-                        learningLoaded = true;
-                        if (resetPending) {
-                            learning = Map.of();
-                            persistence.save(learning);
-                            storageFailed = false;
-                            resetPending = false;
-                        }
-                    }
-                    if (persistence != null && !learningLoaded) {
-                        adaptiveEngine.observeFrame(intervalMs);
-                        recordingFrames = true;
-                        return;
-                    }
-                    if (adaptiveRuntime == null || runtimeTargetFps != targetFps || !runtimeProfileName.equals(activeProfileName)) {
-                        if (adaptiveRuntime != null) {
-                            adaptiveRuntime.stop(now);
-                            learning = adaptiveRuntime.snapshot();
-                            if (adaptiveRuntime.requiresRecovery()) return;
-                        }
-                        runtimeTargetFps = targetFps;
-                        runtimeProfileName = activeProfileName;
-                        PerformanceProfile profile = PerformanceProfile.fromNameOrTarget(activeProfileName, targetFps);
-                        adaptiveRuntime = new DiagnosticAdaptiveRuntime(adaptiveEngine, targetFps, profile);
-                        adaptiveRuntime.restore(learning);
-                    }
-                    adaptiveRuntime.frame(intervalMs, now, allowDiagnosticThrottling);
-                    if (persistence != null && learningLoaded && persistLearning && now - lastSave >= TimeUnit.SECONDS.toNanos(30)) {
-                        saveLearning(); lastSave = now;
-                    }
-                } else {
-                    if (adaptiveRuntime != null) { adaptiveRuntime.stop(now); learning = adaptiveRuntime.snapshot(); saveLearning();
-                        if (!adaptiveRuntime.requiresRecovery()) adaptiveRuntime = null; }
-                    adaptiveEngine.observeFrame(intervalMs);
-                }
-                recordingFrames = true;
-            } else if (recordingFrames) {
-                if (adaptiveRuntime != null) { adaptiveRuntime.stop(System.nanoTime()); learning = adaptiveRuntime.snapshot(); saveLearning();
-                    if (!adaptiveRuntime.requiresRecovery()) adaptiveRuntime = null; }
-                if (frameTimes != null) {
-                    frameTimes.reset();
-                }
+        boolean needAdaptive = configReady && adaptiveEnabled && anyAdaptiveAuthorized();
+        CompiliumConfigSnapshot hudSnap = configReady ? CompiliumConfigService.effectiveOrDefaults() : null;
+        boolean captureActive = isBenchmarkCaptureActive();
+        boolean needTelemetry = needAdaptive || developmentDiagnosticsEnabled || captureActive
+                || (hudSnap != null && (hudSnap.fpsOverlayEnabled() || hudSnap.overlayEnabled()));
+        if (!configReady || !needTelemetry) {
+            caie.shutdown();
+            telemetryLevel = null;
+            if (recordingFrames) {
+                if (frameTimes != null) frameTimes.reset();
                 if (adaptiveEngine != null) adaptiveEngine.resetObservations();
                 recordingFrames = false;
             }
+            return;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        long now = System.nanoTime();
+        var level = mc.level;
+        boolean overlayOpen = mc.getOverlay() != null;
+        boolean focused = mc.isWindowActive();
+        boolean paused = mc.isPaused();
+        boolean telemetryAvailable = rendered && !paused && level != null && !overlayOpen && focused;
+        FrameTimeRecorder frames = frameTimes();
+        if (telemetryLevel != level) {
+            frames.reset();
+            telemetryLevel = level;
+            benchmarkCapture.onWorldTransition(now);
+            if (adaptiveEngine != null) adaptiveEngine.resetObservations();
+        }
+        double intervalMs = Double.NaN;
+        if (telemetryAvailable) {
+            intervalMs = frames.recordNanos(now);
+            recordingFrames = true;
+        } else {
+            frames.markDiscontinuity();
+        }
+
+        if (needAdaptive || caie.runtime() != null) {
+            var shaderState = ModCompatibility.detectCurrentOculusState();
+            var context = new CaieLifecycle.Context(level, level == null ? null : level.dimension(),
+                    shaderState, ModCompatibility.shaderPipelineGeneration(shaderState), caieSettings, needAdaptive,
+                    rendered, paused, mc.player != null, mc.screen != null, overlayOpen, focused,
+                    mc.options.enableVsync().get() || mc.options.framerateLimit().get()
+                            < net.minecraft.client.Options.UNLIMITED_FRAMERATE_CUTOFF);
+            boolean ready = needAdaptive && level != null && context.available()
+                    && (!(persistLearning && persistence == null) || caie.runtime() == null)
+                    && prepareLearning();
+            caie.present(context, intervalMs, ready);
+            if (caie.runtime() != null && persistLearning && learningLoaded
+                    && now - lastSave >= TimeUnit.SECONDS.toNanos(30)) {
+                saveLearning();
+                lastSave = now;
+            }
+        }
+
+        if (!Double.isFinite(intervalMs) || intervalMs <= 0.0D) return;
+        if (intervalMs > 33.333D) RenderHotspotCounters.recordLongFrame();
+        if (captureActive) {
+            benchmarkCapture.recordFrame(intervalMs, now);
+            if (benchmarkExportPending && benchmarkCapture.state() == BenchmarkCaptureSession.State.COMPLETED) {
+                benchmarkExportPending = false;
+                exportBenchmarkCaptureAsync();
+            }
+        }
+        if (!needAdaptive && developmentDiagnosticsEnabled && caie.runtime() == null) {
+            if (adaptiveEngine == null) adaptiveEngine = new AdaptiveEngine();
+            adaptiveEngine.observeFrame(intervalMs);
+        }
+    }
+
+    private static boolean prepareLearning() {
+        if (persistLearning && persistence == null) {
+            // The lifecycle retires the prior runtime before a new store can supply its replacement.
+            persistence = new LearningPersistence(FMLPaths.CONFIGDIR.get().resolve("compilium-learning.dat"), fingerprint(),
+                    ex -> Compilium.LOGGER.warn("Compilium learning storage failed: {}", ex.toString()));
+            learningLoaded = false;
+        }
+        if (persistence == null || learningLoaded) return true;
+        if (!persistence.loaded().isDone()) return false;
+        if (persistence.loaded().isCompletedExceptionally()) {
+            // An I/O failure is not evidence of an empty model; never overwrite it implicitly.
+            storageFailed = true;
+        } else {
+            learning = persistence.loaded().join();
+        }
+        learningLoaded = true;
+        if (resetPending) {
+            learning = Map.of();
+            persistence.save(learning);
+            storageFailed = false;
+            resetPending = false;
+        }
+        return true;
+    }
+
+    private static DiagnosticAdaptiveRuntime createAdaptiveRuntime(CaieLifecycle.Settings settings) {
+        if (adaptiveEngine == null) adaptiveEngine = new AdaptiveEngine();
+        adaptiveEngine.resetObservations();
+        var runtime = new DiagnosticAdaptiveRuntime(adaptiveEngine, settings);
+        // Pipeline counters are process-local. Never transfer shader outcomes to a new owner.
+        runtime.restore(DiagnosticAdaptiveRuntime.portableLearning(learning));
+        return runtime;
+    }
+
+    private static void retireAdaptiveRuntime(DiagnosticAdaptiveRuntime runtime) {
+        learning = runtime.snapshot();
+        saveLearning();
     }
 
     private static boolean anyAdaptiveAuthorized() {
@@ -309,6 +340,173 @@ public final class CompiliumClient {
             frameTimes = new FrameTimeRecorder(8192);
         }
         return frameTimes;
+    }
+
+    private static boolean anyAdaptiveEligible(ModCompatibility.OculusState oculus) {
+        CompiliumConfigSnapshot snap = CompiliumConfigService.effectiveOrDefaults();
+        PerformanceProfile profile = PerformanceProfile.fromNameOrTarget(activeProfileName, targetFps);
+        boolean qualityAllowed = profile.allowsAdaptiveQualityReductions();
+        if (allowDiagnosticThrottling) return true;
+        return AdaptiveFeatureRegistry.eligible(AdaptiveFeatureRegistry.Feature.PARTICLE_BUDGET,
+                CosmeticParticleSettings.adaptiveAuthorized, snap.protectParticleBudget(), qualityAllowed, true, oculus)
+                || (AdaptiveFeatureRegistry.manualEntityDistanceAllowsAdaptation(snap.entityRenderScale())
+                && AdaptiveFeatureRegistry.eligible(AdaptiveFeatureRegistry.Feature.ENTITY_DISTANCE,
+                snap.allowAdaptiveEntityDistance(), snap.protectEntityDistance(), qualityAllowed, true, oculus))
+                || AdaptiveFeatureRegistry.eligible(AdaptiveFeatureRegistry.Feature.CLOUD_DISTANCE,
+                snap.allowAdaptiveCloudDistance(), snap.protectCloudDistance(), qualityAllowed, true, oculus)
+                || AdaptiveFeatureRegistry.eligible(AdaptiveFeatureRegistry.Feature.SECTION_DISTANCE,
+                snap.allowAdaptiveSectionDistance(), snap.protectSectionDistance(), qualityAllowed, true, oculus)
+                || AdaptiveFeatureRegistry.eligible(AdaptiveFeatureRegistry.Feature.ENTITY_SHADOWS,
+                snap.allowAdaptiveEntityShadows(), snap.protectEntityShadows(), qualityAllowed, true, oculus)
+                || (AdaptiveFeatureRegistry.manualBlockEntityDistanceAllowsAdaptation(snap.blockEntityRenderCap())
+                && AdaptiveFeatureRegistry.eligible(AdaptiveFeatureRegistry.Feature.BLOCK_ENTITY_DISTANCE,
+                snap.allowAdaptiveBlockEntityDistance(), snap.protectBlockEntityDistance(), qualityAllowed, true, oculus))
+                || AdaptiveFeatureRegistry.eligible(AdaptiveFeatureRegistry.Feature.TEXTURE_ANIMATIONS,
+                snap.allowAdaptiveTextureAnimations(), snap.protectTextureAnimations(), qualityAllowed, true, oculus)
+                || AdaptiveFeatureRegistry.eligible(AdaptiveFeatureRegistry.Feature.AMBIENT_TICKS,
+                snap.allowAdaptiveAmbientTicks(), snap.protectAmbientTicks(), qualityAllowed, true, oculus);
+    }
+
+    public static int effectiveOptimizationCount() {
+        int count = 0;
+        if (ParticleRenderOptimizer.isSkipEmptyBucketsEnabled()) count++;
+        if (ParticleProviderOptimizer.isEnabled()) count++;
+        if (EntityCullingOptimizer.isEnabled()) count++;
+        if (BlockEntityDistanceOptimizer.isEnabled()) count++;
+        if (FontWidthCache.isEnabled()) count++;
+        if (TextWidthOptimizer.isEnabled()) count++;
+        if (TextWidthOptimizer.isExtendedEnabled()) count++;
+        if (EntityNameTagOptimizer.isEnabled()) count++;
+        return count;
+    }
+
+    public static String coreOptionsSummary() {
+        int configured = activeOptimizationCount();
+        int effective = effectiveOptimizationCount();
+        if (configured == effective) {
+            return "Core switches: " + effective + "/8 enabled";
+        }
+        return "Core switches: " + effective + "/8 enabled (" + configured + "/8 configured)";
+    }
+
+    public static boolean isBenchmarkCaptureActive() {
+        BenchmarkCaptureSession.State s = benchmarkCapture.state();
+        return s == BenchmarkCaptureSession.State.WARMING_UP || s == BenchmarkCaptureSession.State.RECORDING;
+    }
+
+    public static void startBenchmarkCapture(int durationSeconds, int warmupSeconds) {
+        benchmarkExportPending = true;
+        benchmarkCapture.start(durationSeconds, warmupSeconds, System.nanoTime());
+    }
+
+    public static void stopBenchmarkCaptureAndExport() {
+        benchmarkCapture.stop(System.nanoTime());
+        if (benchmarkExportPending) {
+            benchmarkExportPending = false;
+            exportBenchmarkCaptureAsync();
+        }
+    }
+
+    public static void cancelBenchmarkCapture() {
+        benchmarkExportPending = false;
+        benchmarkCapture.cancel();
+    }
+
+    public static String benchmarkCaptureStatusLine() {
+        BenchmarkCaptureSession.State s = benchmarkCapture.state();
+        return switch (s) {
+            case IDLE -> "Capture: IDLE";
+            case WARMING_UP -> "Capture: WARMING UP (" + benchmarkCapture.warmupExcludedFrames() + " skipped)";
+            case RECORDING -> "Capture: RECORDING (" + benchmarkCapture.sampleCount() + " samples)";
+            case COMPLETED -> "Capture: COMPLETED (" + benchmarkCapture.sampleCount() + " samples)";
+        };
+    }
+
+    private static void exportBenchmarkCaptureAsync() {
+        if (benchmarkCapture.sampleCount() <= 0) return;
+        CompiliumConfigSnapshot snap = CompiliumConfigService.effectiveOrDefaults();
+        DiagnosticAdaptiveRuntime rt = caie.runtime();
+        String caieState = caieHudLine();
+        List<String> actions = rt != null ? rt.activeActionIds() : List.of();
+        Map<String, Boolean> opts = Map.of(
+                "skipEmptyParticleBuckets", snap.skipEmptyParticleBuckets(),
+                "particleProviderCache", snap.particleProviderCache(),
+                "entityCullingNoAlloc", snap.entityCullingNoAlloc(),
+                "blockEntityDistanceNoAlloc", snap.blockEntityDistanceNoAlloc(),
+                "fontWidthCache", snap.fontWidthCache(),
+                "stringSplitterWidthNoAlloc", snap.stringSplitterWidthNoAlloc(),
+                "stringSplitterExtendedNoAlloc", snap.stringSplitterExtendedNoAlloc(),
+                "entityNameTagNoAlloc", snap.entityNameTagNoAlloc()
+        );
+        BenchmarkCaptureSession.CaptureMetadata meta = new BenchmarkCaptureSession.CaptureMetadata(
+                "1.0.1",
+                snap.performanceProfile(),
+                snap.targetFps(),
+                snap.adaptiveEnabled(),
+                caieState,
+                actions,
+                opts,
+                System.getProperty("os.arch", "unknown"),
+                Runtime.getRuntime().availableProcessors(),
+                "OpenGL",
+                "LWJGL",
+                System.getProperty("os.name", "unknown"),
+                System.getProperty("java.version", "unknown"),
+                lastOculusState.name(),
+                LwjglGpuTimerTelemetry.emaGpuMs()
+        );
+        java.nio.file.Path dir = FMLPaths.GAMEDIR.get().resolve("compilium-benchmarks");
+        maintenanceScheduler.submit(BoundedTaskScheduler.Priority.LOW, "benchmark_export", () -> {
+            try {
+                BenchmarkCaptureSession.ExportResult res = benchmarkCapture.exportToDirectory(dir, "compilium-v1.0.1", meta);
+                lastExportPath = res.jsonPath().toString();
+                Compilium.LOGGER.info("Exported Compilium benchmark capture: {} ({} samples)", res.jsonPath(), res.summary().base().sampleCount());
+            } catch (Exception ex) {
+                Compilium.LOGGER.warn("Failed to export benchmark capture: {}", ex.toString());
+            }
+        });
+    }
+
+    public static String bottleneckHudLine() {
+        DiagnosticAdaptiveRuntime rt = caie.runtime();
+        if (rt == null || !adaptiveEnabled) {
+            return "";
+        }
+        return rt.hudDetails();
+    }
+
+    public static String caieHudLine() {
+        DiagnosticAdaptiveRuntime rt = caie.runtime();
+        ModCompatibility.EnvironmentSnapshot env = captureEnvironment();
+        ModCompatibility.OculusState oculus = env.oculusState();
+        Minecraft mc = Minecraft.getInstance();
+        boolean inWorld = mc != null && mc.level != null && mc.player != null
+                && mc.screen == null && mc.getOverlay() == null && mc.isWindowActive();
+        boolean limited = mc != null && mc.options != null
+                && (mc.options.enableVsync().get()
+                || mc.options.framerateLimit().get() < net.minecraft.client.Options.UNLIMITED_FRAMERATE_CUTOFF);
+        long now = System.nanoTime();
+        CaieStatusResolver.Context ctx = new CaieStatusResolver.Context(
+                configReady,
+                adaptiveEnabled,
+                developmentDiagnosticsEnabled,
+                anyAdaptiveAuthorized(),
+                anyAdaptiveEligible(oculus),
+                inWorld,
+                limited,
+                caie.warmupRemainingSeconds(now),
+                rt != null && rt.safetyTripped(),
+                rt != null ? rt.safetyReason() : "",
+                false,
+                "",
+                rt != null ? rt.controllerState() : AdaptiveController.State.OBSERVING,
+                rt != null ? rt.activeActionIds() : List.of(),
+                rt != null ? rt.latestMeanMs() : Double.NaN,
+                1000.0 / Math.max(1, targetFps),
+                rt != null ? rt.qualityBudgetUsed() : 0.0,
+                rt != null ? rt.maxQualityBudget() : 0.0
+        );
+        return CaieStatusResolver.resolve(ctx).hudLine();
     }
 
     public static int activeOptimizationCount() {
@@ -334,27 +532,34 @@ public final class CompiliumClient {
     public static List<String> activeModuleIds() {
         List<String> active = new ArrayList<>(8);
         if (developmentDiagnosticsEnabled) active.add("frame-time-diagnostics");
-        if (adaptiveRuntime != null) {
-            active.add("caie: " + adaptiveRuntime.state());
-            active.add("workload: " + adaptiveRuntime.classification());
+        var runtime = caie.runtime();
+        if (runtime != null) {
+            active.add("caie: " + runtime.state());
+            active.add("workload: " + runtime.classification());
         }
         return active;
     }
 
     /** Live diagnostic summary for the intelligence dashboard screen. */
     public static DiagnosticSnapshot diagnosticSnapshot() {
-        DiagnosticAdaptiveRuntime rt = adaptiveRuntime;
+        DiagnosticAdaptiveRuntime rt = caie.runtime();
         ModCompatibility.EnvironmentSnapshot env = captureEnvironment();
         ModCompatibility.OculusState oculus = env.oculusState();
         lastOculusState = oculus;
         if (rt == null) {
             var forecast = adaptiveEngine == null ? null : adaptiveEngine.forecastDetails();
             HardwareCapabilityProfile hw = HardwareCapabilityProfile.capture(null, oculus == ModCompatibility.OculusState.SHADERS_ENABLED);
+            CaieStatusResolver.Resolution res = CaieStatusResolver.resolve(new CaieStatusResolver.Context(
+                    configReady, adaptiveEnabled, developmentDiagnosticsEnabled,
+                    anyAdaptiveAuthorized(), anyAdaptiveEligible(oculus),
+                    false, false, 0L, false, "", false, "",
+                    AdaptiveController.State.OBSERVING, List.of(), Double.NaN,
+                    1000.0 / Math.max(1, targetFps), 0.0, 0.0));
             return new DiagnosticSnapshot(
-                    false, targetFps, activeProfileName, "INACTIVE", "UNKNOWN (0%)",
+                    false, targetFps, activeProfileName, res.state().badge(), "UNKNOWN (0%)",
                     forecast == null ? "NONE" : forecast.model().name(),
                     forecast == null ? Double.NaN : forecast.millis(),
-                    0.0, List.of(), 0, 0, "Adaptive controller inactive", "none",
+                    0.0, List.of(), 0, 0, res.reason(), "none",
                     null, env, 0.0, 0.0, false, "none",
                     hw.toFingerprintBucket(), ModCompatibility.activeRestrictionSummary(oculus),
                     effectiveValuesSummary()
@@ -478,9 +683,10 @@ public final class CompiliumClient {
     ) { }
 
     private static void saveLearning() {
-        if (adaptiveRuntime != null) learning = adaptiveRuntime.snapshot();
-        if (persistence != null && learningLoaded && persistLearning && !storageFailed && !persistence.isSaved(learning)) {
-            persistence.save(learning);
+        var runtime = caie.runtime();
+        if (runtime != null) learning = runtime.snapshot();
+        if (persistence != null && learningLoaded && persistLearning && !storageFailed && !persistence.isSaved(DiagnosticAdaptiveRuntime.portableLearning(learning))) {
+            persistence.save(DiagnosticAdaptiveRuntime.portableLearning(learning));
         }
     }
 
@@ -496,7 +702,7 @@ public final class CompiliumClient {
             LearningPersistence store = persistence;
             store.loaded().whenComplete((ignored, failure) -> store.save(Map.of()));
         }
-        if (adaptiveRuntime != null) { adaptiveRuntime.stop(System.nanoTime()); adaptiveRuntime.resetLearning(); }
+        caie.resetLearning();
         learning = Map.of();
         if (persistence != null && learningLoaded) {
             persistence.save(learning);
@@ -505,8 +711,10 @@ public final class CompiliumClient {
     }
 
     private static void onShutdown(GameShuttingDownEvent event) {
+        LwjglGpuTimerTelemetry.dispose();
         org.compilium.diagnostics.TextureDiagnostics.reportMissingOnShutdown();
-        if (adaptiveRuntime != null) adaptiveRuntime.stop(System.nanoTime());
+        caie.shutdown();
+        if (caie.runtime() != null) Compilium.LOGGER.warn("CAIE shutdown left a temporary override awaiting rollback");
         if (persistence != null && !learningLoaded) {
             try {
                 persistence.loaded().get(1, TimeUnit.SECONDS);
@@ -533,7 +741,7 @@ public final class CompiliumClient {
     private static String fingerprint() {
         String versions = ModList.get().getModContainerById("embeddium").map(c -> c.getModInfo().getVersion().toString()).orElse("missing")
                 + ":" + ModList.get().getModContainerById("forge").map(c -> c.getModInfo().getVersion().toString()).orElse("missing");
-        String context = versions + ":" + System.getProperty("os.arch", "unknown") + ":" + Runtime.getRuntime().availableProcessors()
+        String context = "equilibrium4:" + targetFps + ":" + activeProfileName + ":" + versions + ":" + System.getProperty("os.arch", "unknown") + ":" + Runtime.getRuntime().availableProcessors()
                 + ":" + (Runtime.getRuntime().maxMemory() / (256L * 1024 * 1024)) + ":oculus=" + ModList.get().isLoaded("oculus");
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(context.getBytes(StandardCharsets.UTF_8))); }
         catch (NoSuchAlgorithmException ex) { throw new IllegalStateException("SHA-256 unavailable", ex); }
@@ -563,16 +771,25 @@ public final class CompiliumClient {
         }
     }
 
+    public static void onRendererReload() {
+        LwjglGpuTimerTelemetry.dispose();
+        if (frameTimes != null) frameTimes.reset();
+        caie.rendererReloaded();
+    }
+
+    public static void onWorldRendererLevelChanging() {
+        caie.shutdown();
+    }
+
     public static void onResourceReload() {
         FontWidthCacheRegistry.invalidateAll();
         ParticleProviderOptimizer.invalidateAll();
         // Reload work is a lifecycle discontinuity, even when no loading overlay
         // was visible to the presentation hook.
-        if (frameTimes != null) frameTimes.markDiscontinuity();
         if (adaptiveEngine != null) adaptiveEngine.resetObservations();
-        if (adaptiveRuntime != null) {
-            adaptiveRuntime.notifyResourceReload(System.nanoTime());
-        }
+        LwjglGpuTimerTelemetry.dispose();
+        if (frameTimes != null) frameTimes.reset();
+        caie.rendererReloaded();
         if (configReady) {
             refreshRuntimeGates();
         }
@@ -584,7 +801,8 @@ public final class CompiliumClient {
         EmbeddiumIntegration.Capabilities caps = EmbeddiumIntegration.capabilities();
         PerformanceProfile profile = PerformanceProfile.fromNameOrTarget(activeProfileName, targetFps);
         boolean qualityAllowed = profile.allowsAdaptiveQualityReductions();
-        List<String> activeAdaptive = adaptiveRuntime != null ? adaptiveRuntime.activeActionIds() : List.of();
+        var runtime = caie.runtime();
+        List<String> activeAdaptive = runtime != null ? runtime.activeActionIds() : List.of();
         List<FeatureCompatibilityRegistry.FeatureStatus> out = new ArrayList<>();
         for (var def : FeatureCompatibilityRegistry.allFeatures()) {
             String id = def.id();
@@ -654,7 +872,7 @@ public final class CompiliumClient {
         };
     }
 
-    private static ModCompatibility.EnvironmentSnapshot captureEnvironment() {
+    public static ModCompatibility.EnvironmentSnapshot captureEnvironment() {
         EmbeddiumIntegration.Capabilities caps = EmbeddiumIntegration.capabilities();
         return ModCompatibility.captureEnvironment(lastOculusState, caps.cloudDistanceApi(), caps.sectionDistanceFilterApi());
     }
@@ -692,6 +910,7 @@ public final class CompiliumClient {
         targetFps = snap.targetFps();
         activeProfileName = snap.performanceProfile();
         persistLearning = snap.persistLearning();
+        caieSettings = CaieLifecycle.Settings.from(snap);
         ModCompatibility.OculusState oculus = env.oculusState();
 
         ParticleRenderOptimizer.setSkipEmptyBucketsEnabled(
@@ -747,6 +966,10 @@ public final class CompiliumClient {
                 effective("string_splitter_width_no_alloc", snap.stringSplitterWidthNoAlloc(), true, oculus, env));
         TextWidthOptimizer.setExtendedEnabled(
                 effective("string_splitter_extended_no_alloc", snap.stringSplitterExtendedNoAlloc(), true, oculus, env));
+        boolean showGpuMetric = PerformanceHudFormatter.showsGpuMetric(snap);
+        boolean needGpuForCaie = snap.adaptiveEnabled() && anyAdaptiveAuthorized();
+        LwjglGpuTimerTelemetry.setEnabled(needGpuForCaie || ((snap.fpsOverlayEnabled() || snap.overlayEnabled()) && showGpuMetric));
+        RenderHotspotCounters.setEnabled(developmentDiagnosticsEnabled && (snap.fpsOverlayEnabled() || snap.overlayEnabled()));
         boolean showOverlay = snap.fpsOverlayEnabled()
                 || snap.showCoordinates()
                 || snap.showClock()

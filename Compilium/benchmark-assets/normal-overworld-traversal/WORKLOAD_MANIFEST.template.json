@@ -1,0 +1,22 @@
+{
+  "workloadId": "normal-overworld-traversal-v1",
+  "status": "TEMPLATE - do not run until populated from the immutable golden world",
+  "minecraftVersion": "1.20.1",
+  "seed": "REQUIRED: extract from the dedicated golden world before provisioning",
+  "dimension": "minecraft:overworld",
+  "start": { "x": 0.5, "y": 64.0, "z": 0.5, "yaw": 90.0, "pitch": 0.0 },
+  "route": [
+    { "durationSeconds": 15, "forward": true, "yaw": 90.0 },
+    { "durationSeconds": 15, "forward": true, "yaw": 90.0 },
+    { "durationSeconds": 15, "forward": true, "yaw": 90.0 },
+    { "durationSeconds": 15, "forward": true, "yaw": 90.0 }
+  ],
+  "minimumSettleSeconds": 30,
+  "measurementSeconds": 60,
+  "contentContract": "Ordinary pre-generated Overworld terrain with vegetation, modest geometry, ordinary entities and block entities; no generated-in-measurement chunks or pathological redstone fixture.",
+  "graphics": {
+    "renderDistanceChunks": "REQUIRED", "simulationDistanceChunks": "REQUIRED", "preset": "REQUIRED",
+    "resolution": "REQUIRED", "guiScale": "REQUIRED", "entityDistance": "REQUIRED", "particles": "REQUIRED",
+    "mipmap": "REQUIRED", "vsync": false, "fpsLimit": "Unlimited", "shaders": "Off"
+  }
+}
