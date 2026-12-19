@@ -6,15 +6,14 @@
 
 **Intelligent optimization. Efficient rendering. Smoother gameplay.**
 
-![Published release](https://img.shields.io/badge/Published-1.0.0-22c55e?style=flat-square)
-![Upcoming update](https://img.shields.io/badge/Upcoming-1.0.2-6366f1?style=flat-square)
+![Latest release](https://img.shields.io/badge/Latest-1.0.2-22c55e?style=flat-square)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-568b3e?style=flat-square)
 ![Forge](https://img.shields.io/badge/Modloader-Forge-d49b50?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-17-e76f00?style=flat-square)
 ![Environment](https://img.shields.io/badge/Environment-Client-2563eb?style=flat-square)
 ![License](https://img.shields.io/badge/License-Apache_2.0_%2B_LGPL_3.0-64748b?style=flat-square)
 
-[**Download published V1.0.0**](https://github.com/SoumyajitXD/Compilium/raw/Forge1.20.1/Releases/compilium-1.0.0.jar) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/compilium) · [Source code](Compilium/) · [Report an issue](https://github.com/SoumyajitXD/Compilium/issues) · [Licensing](Compilium/LICENSING.md)
+[**Download V1.0.2**](https://github.com/SoumyajitXD/Compilium/raw/Forge1.20.1/Releases/compilium-1.0.2.jar) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/compilium) · [Source code](Compilium/) · [Report an issue](https://github.com/SoumyajitXD/Compilium/issues) · [Licensing](Compilium/LICENSING.md)
 
 <img src="Assets/01-Core-Identity/Compilium-Logo-Minimal.jpg" alt="New Compilium minimal logo" width="120">
 
@@ -74,7 +73,7 @@ Access the dashboard through **Options → Video Settings → Open Dashboard**.
 
 ![Performance and efficiency](Assets/04-Description-Sections/Compilium-Section-Performance.jpg)
 
-**V1.0.2 is the upcoming cumulative update following published V1.0.0.** It brings together improvements developed during the unreleased V1.0.1 cycle and a refreshed identity. The release artifact is **not yet available in this repository's Releases directory**.
+**V1.0.2 is the latest stable release, succeeding V1.0.0.** It brings together improvements developed during the unreleased V1.0.1 cycle and a refreshed identity. Download the [published JAR](Releases/compilium-1.0.2.jar) or view the [V1.0.2 release files and changelog](Releases/V1.0.2/).
 
 ### Adaptive intelligence improvements
 
@@ -93,7 +92,7 @@ The updated identity features the [minimal Compilium logo](Assets/01-Core-Identi
 
 ### Validation and release status
 
-The V1.0.1 development foundation has undergone offline validation and developer-led manual gameplay testing, including gameplay with and without shaders and demanding workloads. **The final V1.0.2 binary and its in-game logo integration require separate verification before publication.** No fixed FPS increase is promised.
+The V1.0.1 development foundation has undergone offline validation and developer-led manual gameplay testing, including gameplay with and without shaders and demanding workloads. V1.0.2 is now released; its branding update preserves the V1.0.1 engineering foundation. No fixed FPS increase is promised.
 
 ## Feature highlights
 
@@ -122,7 +121,7 @@ Compatibility with other optimization mods, shaders and modpacks may vary. Dedic
 
 1. Install Minecraft 1.20.1 with Forge and Java 17.
 2. Remove incompatible renderer mods and extensions from your instance.
-3. Download [`compilium-1.0.0.jar`](https://github.com/SoumyajitXD/Compilium/raw/Forge1.20.1/Releases/compilium-1.0.0.jar).
+3. Download [`compilium-1.0.2.jar`](https://github.com/SoumyajitXD/Compilium/raw/Forge1.20.1/Releases/compilium-1.0.2.jar).
 4. Place the JAR in your Minecraft instance's `mods` folder.
 5. Launch Minecraft and configure Compilium through Video Settings.
 
