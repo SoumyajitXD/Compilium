@@ -1,0 +1,46 @@
+path,width,height,purpose,bytes,sha256,encoding,profile
+01-Core-Identity/Compilium-Brand-Identity.jpg,2400,1600,Brand reference board,422163,5f95ed9cdd41ee2ee642ca6be9a8bd70b4fdb7581711848df6bac5736abb712e,JPEG RGB 4:4:4,sRGB
+01-Core-Identity/Compilium-Brand-Lockup.jpg,1920,1080,Identity lockup,278161,4367e4535fbd6e08e018d5281af7cea2a50608535c67f5f80fe0397240422e18,JPEG RGB 4:4:4,sRGB
+01-Core-Identity/Compilium-Logo-400.jpg,400,400,Permanent emblem,18151,4f8d3f21150c4d873f87c1c0dbcf090ea2f2e5e2f1d2b30dd04f10a1baa94d46,JPEG RGB 4:4:4,sRGB
+01-Core-Identity/Compilium-Logo-Minimal.jpg,1024,1024,Permanent emblem,49002,a5953cf78ff6e52bea1c33e8755202c8f7256d8eb669e886ff31b848796ef207,JPEG RGB 4:4:4,sRGB
+01-Core-Identity/Compilium-Logo-Primary.jpg,2048,2048,Permanent emblem,433554,20791682461e576b63bf7ecdf940dd5feb63a5ceefc7f96221cdead55d4eba60,JPEG RGB 4:4:4,sRGB
+01-Core-Identity/Compilium-Wordmark-Horizontal.jpg,2400,800,Identity lockup,156971,cbe28816134fbfd3f31a95342b4e0b414a79f213e8193492ee3da37856c0e0f5,JPEG RGB 4:4:4,sRGB
+02-Project-Banners/Compilium-CurseForge-Header.jpg,1600,600,Project banner or release artwork,134163,f46420a0866d93107923a6832327b73c4f4fa835b86953b008255857660a2372,JPEG RGB 4:4:4,sRGB
+02-Project-Banners/Compilium-GitHub-Header.jpg,1600,500,Project banner or release artwork,110690,4e81b0609e5284877974a7b182fb7785998d9188c156324df49b2bc7ce670872,JPEG RGB 4:4:4,sRGB
+02-Project-Banners/Compilium-GitHub-Social-Preview.jpg,1280,640,Project banner or release artwork,115269,7482051677a5c3b60c5f289fa077c4b398473e1ab7766fc13275340824fa4f23,JPEG RGB 4:4:4,sRGB
+02-Project-Banners/Compilium-Project-Banner.jpg,1920,640,Project banner or release artwork,164040,5ff2992cad63f93875159ef682a0f6e4cf6a9551c8ccd00b74e28c471a60f5d0,JPEG RGB 4:4:4,sRGB
+02-Project-Banners/Compilium-Release-Announcement.jpg,1920,1080,Project banner or release artwork,304933,4ea7bd1e4df6f1b249f909bf41e0e2a55610facafd782b699ec2cd73aa3d0643,JPEG RGB 4:4:4,sRGB
+02-Project-Banners/Compilium-V1.0.1-Hero.jpg,2560,1440,Project banner or release artwork,566235,338337bdfa1bf35b5fce3d766391cce4721f67bf4e04a66fa5c3c70b5780a175,JPEG RGB 4:4:4,sRGB
+03-Feature-Cards/Compilium-Feature-Adaptive-Engine.jpg,1600,900,Feature explainer,181484,f9d562c630a42c88ac21c80efa47ec5a3ce9b06ddab918e2839871bcb4e0facc,JPEG RGB 4:4:4,sRGB
+03-Feature-Cards/Compilium-Feature-Compatibility.jpg,1600,900,Feature explainer,137041,9bb7b8b63b6771c53896801037f7e8d360defeadd9e6c5bf25319c50ecc86fa9,JPEG RGB 4:4:4,sRGB
+03-Feature-Cards/Compilium-Feature-Customization.jpg,1600,900,Feature explainer,149728,17920db2a51cf9058ad0fdb68c87fd7d4ba2312dd0507d0160faebff09791ca7,JPEG RGB 4:4:4,sRGB
+03-Feature-Cards/Compilium-Feature-Frame-Pacing.jpg,1600,900,Feature explainer,152882,3989ec6ec50f8193a9cbdb1022ffdd5440d68a9406a0c9c1789d13b814bdccfd,JPEG RGB 4:4:4,sRGB
+03-Feature-Cards/Compilium-Feature-Local-Intelligence.jpg,1600,900,Feature explainer,159786,7b24f8f762433faf2d4f753c1a5632acbd58f9b78d75bd0553b54b485b4ecd0d,JPEG RGB 4:4:4,sRGB
+03-Feature-Cards/Compilium-Feature-Optimization.jpg,1600,900,Feature explainer,157066,f87e93fc297d1fc7b08b0b10cb3906b7f8c79ba812dbee1439ce0a5f288c0faa,JPEG RGB 4:4:4,sRGB
+03-Feature-Cards/Compilium-Feature-Performance-HUD.jpg,1600,900,Feature explainer,166952,97372667dbb5ab969c5e60efdf508710f82a383b49bc7ad10a4b91257017e4a1,JPEG RGB 4:4:4,sRGB
+03-Feature-Cards/Compilium-Feature-Rendering.jpg,1600,900,Feature explainer,169500,29db89333618f31af5c7bf89bf10a1b44ea0a99faad931aad8eeae03fd9a3975,JPEG RGB 4:4:4,sRGB
+04-Description-Sections/Compilium-Section-Adaptive-Engine.jpg,1600,320,CurseForge description heading,46976,324d34cdedeb84b7a3fc4c56343966e50f2f6f7500827bd861bdd0d58889b5aa,JPEG RGB 4:4:4,sRGB
+04-Description-Sections/Compilium-Section-Compatibility.jpg,1600,320,CurseForge description heading,35270,256c85ec85f21c6184cd6674194e2a5bc9657fb1f240a28b37648d566f80333e,JPEG RGB 4:4:4,sRGB
+04-Description-Sections/Compilium-Section-Credits.jpg,1600,320,CurseForge description heading,33251,2c956fcdfd8281aabb8e20524ec43e4d0e482cf766b342c52e50a4b9531054a0,JPEG RGB 4:4:4,sRGB
+04-Description-Sections/Compilium-Section-Features.jpg,1600,320,CurseForge description heading,40317,841aa8c7e1e8f9c19a1512439d3f6c78537c27847b8725f4ef424cf0055a22df,JPEG RGB 4:4:4,sRGB
+04-Description-Sections/Compilium-Section-Installation.jpg,1600,320,CurseForge description heading,35700,c6ee0ab6cb38ea64e1a713b5651c3168c5a94fbd76855710603fd05b7a06dc5e,JPEG RGB 4:4:4,sRGB
+04-Description-Sections/Compilium-Section-Overview.jpg,1600,320,CurseForge description heading,36515,b92691ade9761ab63d560a05028cef2cb3466d52f963e1e8fb93a807f2966bdf,JPEG RGB 4:4:4,sRGB
+04-Description-Sections/Compilium-Section-Performance.jpg,1600,320,CurseForge description heading,44577,0e3b6bc8cfa2963cd7471b822d8c9258f5f39f476e0bedd039ffeb54012a576a,JPEG RGB 4:4:4,sRGB
+04-Description-Sections/Compilium-Section-Requirements.jpg,1600,320,CurseForge description heading,36551,8d72f60feed6865e9f47649ca97d9b2edbaa71641c22d007b5ca017ccd6825e5,JPEG RGB 4:4:4,sRGB
+05-Release-Marketing/Compilium-V1.0.1-Compact-Banner.jpg,1200,628,Release campaign layout,134345,5ac9830269dd820efcb1b567f6ff3884741465724b90598bd36606b1cb12d283,JPEG RGB 4:4:4,sRGB
+05-Release-Marketing/Compilium-V1.0.1-Portrait.jpg,1080,1350,Release campaign layout,223317,759bfeb17b1ed5e77c3b7c8cec718efa0ad5492c2e1cce17edc5f6c1d1600f4c,JPEG RGB 4:4:4,sRGB
+05-Release-Marketing/Compilium-V1.0.1-Square.jpg,1080,1080,Release campaign layout,201113,2cf823b4e9932b62978025c8827661148d2613b875b407df37ee96eaf8199717,JPEG RGB 4:4:4,sRGB
+05-Release-Marketing/Compilium-V1.0.1-Story.jpg,1080,1920,Release campaign layout,259412,84a0b56acd179f5e734a8fecec12af5ecc5d1070501cd91c5dce518465dc5a98,JPEG RGB 4:4:4,sRGB
+05-Release-Marketing/Compilium-V1.0.1-Widescreen.jpg,1920,1080,Release campaign layout,280563,0ed92f7985c6a4e2c93fc77053821d55a284b4e646670295919839e8e0a8f4d8,JPEG RGB 4:4:4,sRGB
+06-Wallpapers/Compilium-Wallpaper-4K.jpg,3840,2160,Wallpaper with open icon space,1196157,02b2474e9f0b80ef49de02577e9f9b1bee7a5fa78f2234da66c4aeb1980ad4d0,JPEG RGB 4:4:4,sRGB
+06-Wallpapers/Compilium-Wallpaper-FHD.jpg,1920,1080,Wallpaper with open icon space,370838,423f04d6f37a386c6cc73adeffa3f020f108a3597b02f1ab6c0790a66e78e103,JPEG RGB 4:4:4,sRGB
+06-Wallpapers/Compilium-Wallpaper-Mobile.jpg,1440,2560,Wallpaper with open icon space,569579,989ca6b6387f7c98c2f208e10be7bb892f9c04d029c505640c921d972a5bf83d,JPEG RGB 4:4:4,sRGB
+06-Wallpapers/Compilium-Wallpaper-QHD.jpg,2560,1440,Wallpaper with open icon space,591200,1bd5f4bae6c9b1799d18cd9dd62a47112c84bc1bf5c0c386e5f528fca2d32c51,JPEG RGB 4:4:4,sRGB
+06-Wallpapers/Compilium-Wallpaper-Ultrawide.jpg,3440,1440,Wallpaper with open icon space,655657,164454947cc37d39237e53b50656f7135c54193316663be42c1f65c8abc753e3,JPEG RGB 4:4:4,sRGB
+08-Design-Concepts/Compilium-Concept-Block-C.jpg,1320,960,Emblem exploration,91893,865d9421ecfd8bce0d04c9615e664ad75836eca52e7e91745cf80dd2881f30b7,JPEG RGB 4:4:4,sRGB
+08-Design-Concepts/Compilium-Concept-Chamfer-and-Chevron.jpg,1320,960,Emblem exploration,109153,9c2d4662a3dc38bf2443563a604eae270c9f4739a9fd487e8a06b29c4dd233c4,JPEG RGB 4:4:4,sRGB
+08-Design-Concepts/Compilium-Concept-Faceted-Aperture.jpg,1320,960,Emblem exploration,112843,f46bb8b6d1428117282e398464438088e03e8f4ccb37483a1fe8c894703ad2e5,JPEG RGB 4:4:4,sRGB
+09-Previews/Compilium-Contact-Campaign-and-Wallpapers.jpg,1600,1358,Contact sheet,289133,caabcf50f775830fbd3615055d3e1d0d82c9ae48f504f3e7364f22dc0e87a38e,JPEG RGB 4:4:4,sRGB
+09-Previews/Compilium-Contact-Features-and-Sections.jpg,1600,1942,Contact sheet,368140,02a731ecb8d9ad2e00d5ba59b3a94d39c8bfa46cd08ed80235ad141e7d669673,JPEG RGB 4:4:4,sRGB
+09-Previews/Compilium-Contact-Identity-and-Banners.jpg,1600,1650,Contact sheet,391469,9540dcdc13dc4f33317d77de7f053f24df4c481c791da75bf709c6a68ec28345,JPEG RGB 4:4:4,sRGB
+09-Previews/Compilium-Logo-Scale-Proof.jpg,1360,680,Native-size emblem inspection,63603,43d0a951cb0d247e12be01fdb1d0c0b6c8372d9be21dae7e4c220b063500c8a1,JPEG RGB 4:4:4,sRGB
