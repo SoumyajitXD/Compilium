@@ -1,4 +1,4 @@
-# Compilium 1.0.1 development sources (Minecraft Forge 1.20.1)
+# Compilium 1.0.2 development sources (Minecraft Forge 1.20.1)
 
 **Compilium** is a client-side performance optimization mod for Minecraft Java Edition 1.20.1 (Forge). It combines Compilium's adaptive optimization, frame-pacing, configuration transaction, compatibility, and diagnostics subsystems with an integrated, modified **Embeddium**-derived renderer (`genesis-renderer/`).
 
@@ -9,7 +9,7 @@ The development sources include configurable core optimizations, CAIE, performan
 ## Repository Layout
 
 - `src/` — Core Compilium modules, unit/regression tests, JMH benchmarks, and preserved `historicalDev10` regression sources.
-- `genesis-renderer/` — Integrated Embeddium-derived renderer (`LGPL-3.0-only`) combined with `src/compilium/` (`Apache-2.0`) to produce the combined `compilium-1.0.1.jar`.
+- `genesis-renderer/` — Integrated Embeddium-derived renderer (`LGPL-3.0-only`) combined with `src/compilium/` (`Apache-2.0`) to produce the combined `compilium-1.0.2.jar`.
 - `neutral-benchmark-recorder/` — Separate Forge workload-driving/recording subproject with no dependency on Compilium production packages.
 - `scripts/` — Offline qualification and contract-audit utilities.
 - `docs/` — Architecture, compatibility, provenance, and licensing documentation.

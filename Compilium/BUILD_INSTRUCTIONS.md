@@ -1,6 +1,6 @@
-# Build & Recombination Instructions — Compilium V1.0.1
+# Build & Recombination Instructions — Compilium V1.0.2
 
-These instructions allow any recipient of `compilium-1.0.1.jar` to rebuild the combined mod JAR or modify and recombine the `LGPL-3.0-only` Embeddium-derived renderer (`genesis-renderer/`) with Compilium (`Apache-2.0`) under LGPL-3.0 Section 4.
+These instructions allow any recipient of `compilium-1.0.2.jar` to rebuild the combined mod JAR or modify and recombine the `LGPL-3.0-only` Embeddium-derived renderer (`genesis-renderer/`) with Compilium (`Apache-2.0`) under LGPL-3.0 Section 4.
 
 ## Prerequisites
 
@@ -17,7 +17,7 @@ During the first build, `DownloadOfficialMappingsTask` (`genesis-renderer/buildS
 
 ## Building the Production JAR
 
-1. Extract `Compilium-1.0.1-source.zip` (or clone the repository and `cd Compilium`).
+1. Extract `Compilium-1.0.2-source.zip` (or clone the repository and `cd Compilium`).
 2. Ensure `JAVA_HOME` points to JDK 17.
 3. Open a terminal in `genesis-renderer/` and run tests + production reobfuscated JAR generation:
    - **Windows (PowerShell)**:
@@ -29,7 +29,7 @@ During the first build, `DownloadOfficialMappingsTask` (`genesis-renderer/buildS
      ./gradlew --no-daemon test reobfJar
      ```
 4. The resulting combined production JAR is written to:
-   `genesis-renderer/build/libs/compilium-1.0.1.jar`
+   `genesis-renderer/build/libs/compilium-1.0.2.jar`
 5. *(Optional)* Run the root Compilium test and verification suite from the `Compilium/` directory:
    ```bash
    ./gradlew --no-daemon build verifyProductionJar
@@ -40,4 +40,4 @@ During the first build, `DownloadOfficialMappingsTask` (`genesis-renderer/buildS
 To exercise LGPL-3.0 Section 4 modification and recombination rights:
 1. Edit the Embeddium-derived renderer source files under `genesis-renderer/src/main/java/` (or `genesis-renderer/src/compat/`, `genesis-renderer/src/legacy/`).
 2. Re-run `.\gradlew.bat --no-daemon test reobfJar` (or `./gradlew --no-daemon test reobfJar`) inside `genesis-renderer/` to compile, test, reobfuscate, and recombine the modified renderer with Compilium (`genesis-renderer/src/compilium/`).
-3. Install the rebuilt `genesis-renderer/build/libs/compilium-1.0.1.jar` into your Minecraft `1.20.1` Forge client `mods/` directory.
+3. Install the rebuilt `genesis-renderer/build/libs/compilium-1.0.2.jar` into your Minecraft `1.20.1` Forge client `mods/` directory.

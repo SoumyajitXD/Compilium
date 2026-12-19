@@ -4,9 +4,9 @@ license="Apache-2.0 AND LGPL-3.0-only"
 
 [[mods]]
 modId="compilium"
-version="1.0.1"
+version="1.0.2"
 displayName="Compilium"
-logoFile="compilium-logo.png"
+logoFile="compilium-logo.jpg"
 displayTest="IGNORE_ALL_VERSION"
 authors="Soumyajit Biswas"
 description='''Client-side performance optimization with an integrated Embeddium-derived renderer.'''
@@ -36,7 +36,7 @@ side="CLIENT"
 modId="embeddium"
 version="${file.jarVersion}"
 displayName="Compilium Renderer (Embeddium compatibility)"
-logoFile="compilium-logo.png"
+logoFile="compilium-logo.jpg"
 description='''
 Embeddium is a fork of Rubidium, a fork of Sodium with patches for Forge
 '''

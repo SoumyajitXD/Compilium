@@ -439,7 +439,7 @@ public final class CompiliumClient {
                 "entityNameTagNoAlloc", snap.entityNameTagNoAlloc()
         );
         BenchmarkCaptureSession.CaptureMetadata meta = new BenchmarkCaptureSession.CaptureMetadata(
-                "1.0.1",
+                "1.0.2",
                 snap.performanceProfile(),
                 snap.targetFps(),
                 snap.adaptiveEnabled(),
@@ -458,7 +458,7 @@ public final class CompiliumClient {
         java.nio.file.Path dir = FMLPaths.GAMEDIR.get().resolve("compilium-benchmarks");
         maintenanceScheduler.submit(BoundedTaskScheduler.Priority.LOW, "benchmark_export", () -> {
             try {
-                BenchmarkCaptureSession.ExportResult res = benchmarkCapture.exportToDirectory(dir, "compilium-v1.0.1", meta);
+                BenchmarkCaptureSession.ExportResult res = benchmarkCapture.exportToDirectory(dir, "compilium-v1.0.2", meta);
                 lastExportPath = res.jsonPath().toString();
                 Compilium.LOGGER.info("Exported Compilium benchmark capture: {} ({} samples)", res.jsonPath(), res.summary().base().sampleCount());
             } catch (Exception ex) {
