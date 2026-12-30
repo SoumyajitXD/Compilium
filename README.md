@@ -6,14 +6,14 @@
 
 **Intelligent optimization. Efficient rendering. Smoother gameplay.**
 
-![Latest release](https://img.shields.io/badge/Latest-1.0.2-22c55e?style=flat-square)
+![Latest release](https://img.shields.io/badge/Latest-1.1.0-22c55e?style=flat-square)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-568b3e?style=flat-square)
 ![Forge](https://img.shields.io/badge/Modloader-Forge-d49b50?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-17-e76f00?style=flat-square)
-![Environment](https://img.shields.io/badge/Environment-Client-2563eb?style=flat-square)
-![License](https://img.shields.io/badge/License-Apache_2.0_%2B_LGPL_3.0-64748b?style=flat-square)
+![Environment](https://img.shields.io/badge/Environment-Universal-2563eb?style=flat-square)
+![License](https://img.shields.io/badge/License-Apache_2.0_%2B_LGPL_3.0_%2B_MIT-64748b?style=flat-square)
 
-[**Download V1.0.2**](https://github.com/SoumyajitXD/Compilium/raw/Forge1.20.1/Releases/compilium-1.0.2.jar) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/compilium) · [Source code](Compilium/) · [Report an issue](https://github.com/SoumyajitXD/Compilium/issues) · [Licensing](Compilium/LICENSING.md)
+[**Download V1.1.0**](https://github.com/SoumyajitXD/Compilium/releases/download/v1.1.0/compilium-1.1.0.jar) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/compilium) · [Source code](Compilium/) · [Report an issue](https://github.com/SoumyajitXD/Compilium/issues) · [Licensing](Compilium/LICENSING.md)
 
 <img src="Assets/01-Core-Identity/Compilium-Logo-Minimal.jpg" alt="New Compilium minimal logo" width="120">
 
@@ -23,7 +23,7 @@
 
 ## Performance, engineered.
 
-Compilium is an open-source, client-side performance and rendering mod for **Minecraft Java Edition 1.20.1 on Forge**. It combines an integrated Embeddium-derived renderer, lightweight core optimizations, adaptive performance policies and advanced graphics controls in one mod.
+Compilium is an open-source performance platform for **Minecraft Java Edition 1.20.1 on Forge**. The universal bundled JAR combines an integrated Embeddium-derived client renderer, lightweight core optimizations, adaptive performance policies and advanced graphics controls. Its rendering and video-settings features run on the client.
 
 Rather than chasing maximum FPS alone, Compilium is designed to improve the efficiency of rendering, the consistency of frame delivery and the responsiveness of gameplay — while giving players control over the trade-offs.
 
@@ -69,30 +69,40 @@ Access the dashboard through **Options → Video Settings → Open Dashboard**.
 
 > Feature illustrations are conceptual artwork, not in-game screenshots or measured benchmark results.
 
-## V1.0.2 — intelligence refined, identity refreshed
+## V1.1.0 — Operation Singularity
 
 ![Performance and efficiency](Assets/04-Description-Sections/Compilium-Section-Performance.jpg)
 
-**V1.0.2 is the latest stable release, succeeding V1.0.0.** It brings together improvements developed during the unreleased V1.0.1 cycle and a refreshed identity. Download the [published JAR](Releases/compilium-1.0.2.jar) or view the [V1.0.2 release files and changelog](Releases/V1.0.2/).
+**V1.1.0 is the latest stable release**, built for Minecraft 1.20.1 / Forge 47.4.32 / Java 17. It consolidates the renderer, selected upstream adaptations, configuration migration, fog hardening and adaptive-engine reliability work developed since V1.0.2.
 
-### Adaptive intelligence improvements
+Download the [published universal JAR](https://github.com/SoumyajitXD/Compilium/releases/download/v1.1.0/compilium-1.1.0.jar), read the [V1.1.0 GitHub release notes](https://github.com/SoumyajitXD/Compilium/releases/tag/v1.1.0), or verify the artifact against [Releases/SHA256SUMS.txt](Releases/SHA256SUMS.txt).
 
-- Improved observation collection under very low frame rates, including 5–10 FPS, using bounded collection windows and a fixed valid-observation requirement.
-- Reduced CAIE allocation and feature-extraction overhead.
-- Aligned bottleneck classification and observation analysis with the user's configured FPS target.
-- Scaled activity thresholds to elapsed observation time for more consistent workload classification.
-- Refined adaptive runtime interruption, suspension, recovery, and warm-up behavior.
-- Improved handling of prolonged frame stalls and expired observation evidence.
+### Renderer, compatibility and stability
 
-### Updated visual identity
+- **Integrated upstream adaptations:** Selected ImmediatelyFast (2), FerriteCore (3, one disabled by default) and ModernFix (8 across six feature groups) transformations are integrated behind restart-only selection, atomic group toggles, physical-side checks, standalone-mod precedence and an Oculus/Iris upload guard.
+- **End fog hardening:** Guards the GLSL fog `smoothstep` when `fogEnd` is not greater than `fogStart`, avoiding undefined behavior on the tested Intel UHD Graphics 730 driver path.
+- **Targeted diagnostics:** Adds one-shot per-dimension / shader-toggle fog diagnostics and null-safe render-section counts.
+- **Dimension-transition handling:** Prevents a redundant worker-thread restart against the stale world during dimension changes while preserving immediate reload behavior for real shader, pack, profile, render-distance and F3+T changes.
+- **Configuration migration and recovery:** Migrates `compilium-settings.dat` from schema v2 to v3. Untouched legacy configurations with all eight optimization switches disabled upgrade to the new defaults; partial explicit user choices are preserved. Corrupt or truncated settings files are preserved and recover safely to defaults with a warning.
+- **Compatibility hardening:** Improves EMF detection, clamps video-option slider values, uses locale-independent decimal formatting, and declares known incompatible renderer extensions in mod metadata.
 
-![Compilium visual identity](Assets/01-Core-Identity/Compilium-Brand-Lockup.jpg)
+### CAIE and performance telemetry
 
-The updated identity features the [minimal Compilium logo](Assets/01-Core-Identity/Compilium-Logo-Minimal.jpg) and new [project banners, feature artwork, and promotional assets](Assets/).
+- Completed 60-sample observation windows can unlock sustained workload shifts immediately; single-frame spikes retain their multi-window protection.
+- Stale adaptive-engine veto advisories clear when observations reset.
+- Isolated portal, chunk and save spikes remain classified as transient loading instead of collapsing server-predictor confidence.
+- The HUD now explains baseline warmup and reports `frames <n>/60` progress.
+- Lock-free particle telemetry distinguishes admitted particle spawns from attempted spawns when throttling is active.
+- CAIE remains local and deterministic: it uses no LLM, generative AI or external cloud service.
 
-### Validation and release status
+### Validation and scope
 
-The V1.0.1 development foundation has undergone offline validation and developer-led manual gameplay testing, including gameplay with and without shaders and demanding workloads. V1.0.2 is now released; its branding update preserves the V1.0.1 engineering foundation. No fixed FPS increase is promised.
+- **Offline automated tests:** 545 renderer + 212 core + 10 benchmark-recorder tests = **767 passed**.
+- **Manual runtime evidence:** The developer tested the behavior-equivalent `1.1.0-rc.3` candidate in an isolated Overworld session and a 50+ modpack session on Minecraft 1.20.1 / Forge 47.4.32 / Java 17 / Intel UHD Graphics 730, with Oculus 1.8.0 and shaders disabled. The isolated run reported 143–163 FPS across the observed samples, clean CAIE transitions, 20.0 TPS and clean shutdown.
+- **Unverified scope:** The supplied manual logs do not establish Nether/End dimension-transition behavior or an active-shaderpack pass. The final `1.1.0` JAR is a zero-functional-code-diff promotion from RC.3 and was not separately gameplay-tested.
+- **No universal FPS guarantee:** Results depend on hardware, settings, scenes, mod lists and shaders.
+
+The current stable artifact is the renderer module's **universal bundled JAR**. Do not distribute or install the smaller intermediate core-only JAR.
 
 ## Feature highlights
 
@@ -106,9 +116,9 @@ The V1.0.1 development foundation has undergone offline validation and developer
 | Requirement | Supported configuration |
 | --- | --- |
 | Minecraft | Java Edition 1.20.1 |
-| Modloader | Forge 47.x |
+| Modloader | Forge 47.x (built and verified against 47.4.32) |
 | Java | 17 |
-| Environment | Client-side |
+| Environment | Universal Forge package; renderer is client-side |
 | Rendering engine | Integrated Embeddium-derived renderer |
 | Separate Embeddium installation | Not required |
 | Oculus | Optional; shader compatibility may vary |
@@ -121,7 +131,7 @@ Compatibility with other optimization mods, shaders and modpacks may vary. Dedic
 
 1. Install Minecraft 1.20.1 with Forge and Java 17.
 2. Remove incompatible renderer mods and extensions from your instance.
-3. Download [`compilium-1.0.2.jar`](https://github.com/SoumyajitXD/Compilium/raw/Forge1.20.1/Releases/compilium-1.0.2.jar).
+3. Download [`compilium-1.1.0.jar`](https://github.com/SoumyajitXD/Compilium/releases/download/v1.1.0/compilium-1.1.0.jar).
 4. Place the JAR in your Minecraft instance's `mods` folder.
 5. Launch Minecraft and configure Compilium through Video Settings.
 
@@ -181,7 +191,7 @@ The combined production artifact is generated in the renderer module's build out
 
 ## Licensing & credits
 
-Compilium follows a mixed-license architecture. The principal combined-work license expression is **`Apache-2.0 AND LGPL-3.0-only`**.
+Compilium follows a mixed-license architecture. The combined-work license expression is **`Apache-2.0 AND LGPL-3.0-only AND LGPL-3.0-or-later AND MIT`**.
 
 - **Original Compilium code:** Apache License 2.0, copyright © 2026 Soumyajit Biswas.
 - **Embeddium-derived renderer and applicable modifications:** GNU LGPL v3.0 only.
