@@ -1,196 +1,224 @@
-<p style="text-align: center;">
-    <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/02-Project-Banners/Compilium-CurseForge-Header.jpg" alt="Compilium — Performance. Engineered. Dark technical banner with the metallic C emblem." style="width: 100%;">
+<div style="font-family: Arial, Helvetica, sans-serif; line-height: 1.55;">
+
+<p style="text-align: center; margin: 0 0 16px 0;">
+  <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/02-Project-Banners/Compilium-CurseForge-Header.jpg" alt="Compilium — Performance. Engineered." style="width: 100%; max-width: 100%; height: auto; border: 1px solid #2b4a56;" />
 </p>
 
-<h1 style="text-align: center; font-size: 32px;">COMPILIUM</h1>
-<p style="text-align: center; font-size: 18px;"><strong>Intelligent optimization. Efficient rendering. Smoother gameplay.</strong></p>
-<p style="text-align: center;"><strong>V1.0.2 &nbsp;·&nbsp; Minecraft 1.20.1 &nbsp;·&nbsp; Forge 47.x &nbsp;·&nbsp; Java 17 &nbsp;·&nbsp; Client-side</strong></p>
-
-<p>Compilium is an open-source performance and rendering mod that combines a modified Embeddium-derived renderer, low-level optimizations, intelligent adaptive policies, advanced frame-time diagnostics and configurable graphics controls in one client-side package.</p>
-<p>Minecraft's workload changes as you explore new terrain, encounter crowded areas or enable shaders. Alongside its core optimizations, Compilium can observe those changes and adjust permitted settings using performance feedback and your chosen target. You decide how much freedom the adaptive engine has.</p>
-<p style="text-align: center;"><strong><a href="https://www.curseforge.com/minecraft/mc-mods/compilium/files">Download from the Files tab</a> &nbsp;·&nbsp; <a href="https://github.com/SoumyajitXD/Compilium">View the project source</a></strong></p>
-<p><em>The branding and feature illustrations throughout this page are conceptual artwork. The diagrams depict design concepts, not actual gameplay screenshots, footage, HUD captures or measured benchmarks.</em></p>
-
-<hr>
-
-<h2 style="font-size: 25px;">What's new in V1.0.2</h2>
-<p><strong>Intelligence refined. Identity refreshed.</strong> V1.0.2 is the latest stable release and a cumulative update from V1.0.0, the previous public stable release. It carries forward the engineering developed during the V1.0.1 cycle, which had beta builds but no separate stable release. V1.0.2 itself refreshes the branding while retaining that engineering foundation.</p>
-
-<h3>Adaptive engine reliability</h3>
-<ul>
-    <li><strong>Low-FPS observation:</strong> fixes observation starvation by allowing valid samples to accumulate in bounded windows, including severe 5–10 FPS conditions. Insufficient or expired evidence is discarded.</li>
-    <li><strong>Target-aware analysis:</strong> aligns observation features and bottleneck classification with the configured FPS target, and scales activity thresholds using elapsed observation time.</li>
-    <li><strong>Lifecycle refinements:</strong> improves temporary interruption, suspension, recovery and warm-up behavior around pauses, reloads and renderer or shader changes.</li>
-    <li><strong>Stall resilience:</strong> rejects stale measurements and prolonged presentation stalls, with clearer observation and decision reporting.</li>
-</ul>
-
-<h3>Efficiency and regression coverage</h3>
-<ul>
-    <li>Reduces selected adaptive-engine allocations and reuses feature-extraction storage to limit avoidable work.</li>
-    <li>Improves rolling observation handling, telemetry lookups and the efficiency of the analysis cycle.</li>
-    <li>Extends regression coverage for low frame rates, interruptions, lifecycle transitions, stale evidence and safe action reversal.</li>
-</ul>
-
-<h3>Updated visual identity</h3>
-<p>The new minimal Compilium logo and refreshed project artwork establish the V1.0.2 identity. The branding change preserves the existing renderer, optimization controls and compatibility contract.</p>
-
-<hr>
-
-<p><img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/04-Description-Sections/Compilium-Section-Adaptive-Engine.jpg" alt="Adaptive Engine section artwork with a circuit-style optimization curve." style="width: 100%;"></p>
-<h2 style="font-size: 25px;">Adaptive Intelligence Engine (CAIE)</h2>
-<p>Compilium's Smart AI is a local adaptive optimization system. Its contextual bandit decision-making uses gameplay and performance observations to select between supported policies, then evaluates the results of bounded, reversible changes.</p>
-<p style="text-align: center; font-size: 18px;"><strong>Observe → Evaluate → Adapt → Learn</strong></p>
-<ol>
-    <li><strong>Observe:</strong> collect frame intervals, workload signals and relevant context during eligible gameplay windows.</li>
-    <li><strong>Evaluate:</strong> compare observations with your FPS target and available evidence to identify likely sources of performance pressure.</li>
-    <li><strong>Adapt:</strong> trial an allowed optimization action within configured limits, with safeguards and cooldowns.</li>
-    <li><strong>Learn:</strong> use measured feedback to inform later policy selections. Ineffective or inappropriate changes can be reversed.</li>
-</ol>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
-    <div style="flex: 1 1 280px; min-width: 0;">
-        <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Local-Intelligence.jpg" alt="Local decision-making illustration with an abstract processor and feedback waveform." style="width: 100%;">
-    </div>
-    <div style="flex: 1 1 280px; min-width: 0;">
-        <h3>Intelligence on your device</h3>
-        <p>CAIE runs in the Minecraft client and can operate independently of the HUD. It uses local, feedback-driven decisions for optimization. Smart AI does not use generative AI, a large language model or a cloud AI service, and requires no internet connection for adaptive decisions.</p>
-    </div>
+<div style="background-color: #0e1519; color: #e6eff3; border: 1px solid #2b4a56; border-top: 3px solid #35a0b8; padding: 18px 20px; margin: 0 0 18px 0; text-align: center;">
+  <h1 style="font-size: 32px; line-height: 1.2; margin: 0 0 6px 0; color: #f2f8fa; letter-spacing: 1px;">COMPILIUM</h1>
+  <p style="font-size: 16px; margin: 0 0 8px 0; color: #8ad0df;"><strong>Graphics &bull; Performance &bull; Innovation</strong></p>
+  <p style="font-size: 14px; margin: 0; color: #b9cbd3;"><strong>V1.1.0 — Operation Singularity</strong> &nbsp;|&nbsp; Minecraft 1.20.1 &nbsp;|&nbsp; Forge 47.4.32 &nbsp;|&nbsp; Java 17 &nbsp;|&nbsp; Client-Side Renderer</p>
 </div>
 
-<hr>
+<p>Compilium is an open-source Minecraft Forge 1.20.1 performance and rendering mod that combines an integrated Embeddium-derived client renderer, selected upstream optimization adaptations, local adaptive policy control (CAIE), frame-time diagnostics, and configurable graphics options in a single package.</p>
 
-<h2 style="font-size: 25px;">Rendering &amp; performance</h2>
-<div style="display: flex; flex-wrap: wrap; gap: 12px;">
-    <div style="flex: 1 1 280px; min-width: 0;">
-        <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Rendering.jpg" alt="Integrated rendering illustration with stacked rendering layers." style="width: 100%;">
-        <h3>Integrated rendering</h3>
-        <p>Compilium builds on an Embeddium-derived rendering foundation, incorporating its chunk rendering, visibility and rendering-path efficiencies into the combined mod.</p>
-    </div>
-    <div style="flex: 1 1 280px; min-width: 0;">
-        <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Optimization.jpg" alt="Runtime optimization illustration with converging processing paths." style="width: 100%;">
-        <h3>Core optimizations</h3>
-        <p>Configurable improvements target redundant computations and allocations, particle processing, entity visibility, caching and resource handling. The renderer also includes animation-related efficiencies inherited from its foundation.</p>
-    </div>
-</div>
-<h3>Performance and visual quality</h3>
-<ul>
-    <li><strong>Core optimizations</strong> aim to reduce computational overhead while preserving visual behavior.</li>
-    <li><strong>Adaptive optimization</strong> can adjust permitted workloads such as particle behavior, entity rendering distance and clouds. These actions may change visual quality and are governed by your settings, workload evidence and compatibility restrictions.</li>
-</ul>
+<p style="font-size: 13px;"><em>Artwork notice: Branding and feature diagrams on this page are conceptual illustrations, not gameplay screenshots, HUD captures, or benchmark charts.</em></p>
 
-<hr>
-
-<h2 style="font-size: 25px;">Performance HUD &amp; frame pacing</h2>
-<div style="display: flex; flex-wrap: wrap; gap: 12px;">
-    <div style="flex: 1 1 280px; min-width: 0;">
-        <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Performance-HUD.jpg" alt="Performance HUD concept illustrated by an abstract line graph." style="width: 100%;">
-    </div>
-    <div style="flex: 1 1 280px; min-width: 0;">
-        <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Frame-Pacing.jpg" alt="Frame-time awareness concept illustrated by varying vertical timing bars." style="width: 100%;">
-    </div>
-</div>
-<p>Average FPS tells only part of the story. Frame-time diagnostics help you understand the consistency of frame delivery and see when gameplay becomes less responsive.</p>
-<ul>
-    <li><strong>FPS and frame-time statistics:</strong> view frame intervals, performance trends and an optional graph.</li>
-    <li><strong>Low-FPS statistics:</strong> 1% lows and 0.1% lows summarize the slowest frames. Measurements require sufficient samples (100 and 1,000 respectively).</li>
-    <li><strong>Tail latency:</strong> advanced mode can report P95 and P99 frame times, indicating how long the slower end of the frame distribution takes.</li>
-    <li><strong>Advanced diagnostics:</strong> inspect available workload and timing evidence, CAIE observation state, FPS target, active actions and decision information.</li>
-</ul>
-<p>Unavailable or insufficient measurements are indicated in the HUD. Performance varies with hardware, settings, shaders, other mods and the scene being rendered.</p>
-
-<hr>
-
-<h2 style="font-size: 25px;">Customization &amp; control</h2>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
-    <div style="flex: 1 1 280px; min-width: 0;">
-        <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Customization.jpg" alt="Performance controls concept with three adjustable slider illustrations." style="width: 100%;">
-    </div>
-    <div style="flex: 1 1 280px; min-width: 0;">
-        <p>Manage graphics and performance from the integrated Video Settings screen and dedicated Compilium Dashboard.</p>
-        <ul>
-            <li>Choose a behavior profile and configure your FPS target independently.</li>
-            <li>Enable or disable Smart AI and control which adaptive actions are permitted.</li>
-            <li>Adjust graphics preferences, core optimization switches and HUD options.</li>
-            <li>Apply recommended core optimizations through the configuration system, with safeguards and reversible adaptive changes.</li>
-        </ul>
-    </div>
-</div>
-<div style="border: 1px solid #52717c; border-radius: 6px; text-align: center;">
-    <p><strong>Options → Video Settings → Open Dashboard</strong></p>
-</div>
-
-<hr>
-
-<p><img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/04-Description-Sections/Compilium-Section-Compatibility.jpg" alt="Compatibility section artwork with overlapping window outlines." style="width: 100%;"></p>
-<h2 style="font-size: 25px;">Compatibility &amp; requirements</h2>
-<table style="width: 100%;">
-    <thead>
-        <tr><th style="text-align: left;">Requirement</th><th style="text-align: left;">Supported configuration</th></tr>
-    </thead>
-    <tbody>
-        <tr><td>Minecraft</td><td>Java Edition 1.20.1</td></tr>
-        <tr><td>Mod loader</td><td>Forge 47.x</td></tr>
-        <tr><td>Java</td><td>17</td></tr>
-        <tr><td>Environment</td><td>Client-side</td></tr>
-        <tr><td>Renderer</td><td>Integrated Embeddium-derived renderer</td></tr>
-        <tr><td>Oculus</td><td>Optional, newer than 1.6.15; shader compatibility varies</td></tr>
-    </tbody>
+<table style="width: 100%; border-collapse: collapse; margin: 16px 0; border: 1px solid #2b4a56; background-color: #10191e; color: #e4eef2;">
+  <thead>
+    <tr style="background-color: #172730; color: #f2f8fa;">
+      <th style="text-align: left; padding: 8px 12px; border: 1px solid #2b4a56; width: 32%;">Specification</th>
+      <th style="text-align: left; padding: 8px 12px; border: 1px solid #2b4a56;">Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;"><strong>Current Release</strong></td>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;"><code>compilium-1.1.0.jar</code> (Release, Operation Singularity)</td>
+    </tr>
+    <tr style="background-color: #142027;">
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;"><strong>Minecraft</strong></td>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;">Java Edition 1.20.1 (<code>[1.20.1, 1.21)</code>)</td>
+    </tr>
+    <tr>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;"><strong>Mod Loader</strong></td>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;">Forge 47.4.32 (metadata range <code>[47,)</code>)</td>
+    </tr>
+    <tr style="background-color: #142027;">
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;"><strong>Java Runtime</strong></td>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;">Java 17</td>
+    </tr>
+    <tr>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;"><strong>Environment</strong></td>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;">Client-side renderer (universal Forge package, <code>displayTest="NONE"</code>)</td>
+    </tr>
+    <tr style="background-color: #142027;">
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;"><strong>Shader Support</strong></td>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;">Optional Oculus (<code>&gt; 1.6.15</code>; tested with 1.8.0, shaders OFF)</td>
+    </tr>
+    <tr>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;"><strong>License</strong></td>
+      <td style="padding: 7px 12px; border: 1px solid #2b4a56;"><code>Apache-2.0 AND LGPL-3.0-only AND LGPL-3.0-or-later AND MIT</code></td>
+    </tr>
+  </tbody>
 </table>
 
-<h3>Known incompatible standalone mods</h3>
-<p>The combined Compilium JAR already contains a modified Embeddium-derived renderer and compatibility metadata. Remove these standalone mods before installing Compilium:</p>
-<ul>
-    <li>Embeddium</li>
-    <li>Rubidium</li>
-    <li>Sodium Extras</li>
-    <li>Chloride</li>
-    <li>TexTrue's Embeddium Options</li>
-</ul>
-<p>Oculus can provide shader support when a compatible version is installed. Compilium restricts certain adaptive actions when shaders are active. Compatibility depends on the Oculus version, shaderpack and other rendering mods, so test your configuration.</p>
+<p style="text-align: center; margin: 14px 0 18px 0;">
+  <strong><a href="https://www.curseforge.com/minecraft/mc-mods/compilium/files">Download Files</a></strong>
+  &nbsp;&middot;&nbsp;
+  <strong><a href="https://github.com/SoumyajitXD/Compilium">GitHub Repository</a></strong>
+  &nbsp;&middot;&nbsp;
+  <strong><a href="https://github.com/SoumyajitXD/Compilium/tree/Forge1.20.1/Compilium">Source Code</a></strong>
+  &nbsp;&middot;&nbsp;
+  <strong><a href="https://github.com/SoumyajitXD/Compilium/issues">Issue Tracker</a></strong>
+</p>
 
-<h2 style="font-size: 25px;">Installation</h2>
+<hr style="border: 0; border-top: 1px solid #2b4a56; margin: 20px 0;" />
+
+<h2 style="font-size: 24px; line-height: 1.3; margin: 0 0 10px 0;">What’s New in V1.1.0 — Operation Singularity</h2>
+<p>V1.1.0 is a stable release promoted from the tested <code>1.1.0-rc.3</code> build with zero functional code differences, consolidating the renderer, adaptation, configuration, and adaptive-engine updates developed since V1.0.2.</p>
+<ul>
+  <li><strong>Integrated Optimization Adaptations:</strong> Incorporates selected transformations from ImmediatelyFast (2), FerriteCore (3, one disabled by default), and ModernFix (8 across 6 feature groups) behind restart-only selection, atomic group toggles, physical-side checks, and standalone-mod precedence so duplicate standalone mods defer cleanly.</li>
+  <li><strong>Config Schema v2 &rarr; v3 Migration &amp; Recovery:</strong> Runtime settings stored in <code>config/compilium-settings.dat</code> override TOML defaults where applicable. Legacy untouched configs with all 8 core switches set to <code>false</code> upgrade automatically to <code>true</code>; partial user customizations are preserved. Corrupt settings files are backed up and reset safely instead of crashing startup.</li>
+  <li><strong>Renderer &amp; Dimension Fixes:</strong> Guarded linear fog <code>smoothstep</code> in <code>fog.glsl</code> when <code>fogEnd &lt;= fogStart</code>, added one-shot per-dimension fog/shader diagnostic logging (<code>[Compilium Diag]</code>), and eliminated a redundant chunk-worker restart during dimension transitions while keeping shader toggles, pack switches, render distance changes, and <code>F3+T</code> reloads immediate.</li>
+  <li><strong>Adaptive Engine (CAIE) Reliability:</strong> Completed 60-sample windows unlock sustained workload shifts instead of stalling behind single-frame outlier vetoes, stale veto advisories clear on window reset, isolated portal/chunk loading spikes stay calibrated as <code>TRANSIENT_LOADING</code>, and the HUD displays <code>"Workload collecting baseline"</code> with <code>frames &lt;n&gt;/60</code> progress during warmup.</li>
+  <li><strong>Lock-Free Particle Telemetry:</strong> Updated particle counters to distinguish admitted spawns from attempted spawns when throttling is active.</li>
+  <li><strong>Verification Summary:</strong> 767 offline automated tests passed (545 renderer, 212 core, 10 benchmark recorder). Manual runtime testing passed on the identical <code>1.1.0-rc.3</code> code (Minecraft 1.20.1, Forge 47.4.32, Intel UHD Graphics 730, Oculus 1.8.0, <code>shaders=false</code>, Overworld) in both an isolated test and a 50+ modpack session. Nether/End transitions and <code>shaders=true</code> were not recorded in the supplied <code>rc.3</code> logs.</li>
+</ul>
+
+<hr style="border: 0; border-top: 1px solid #2b4a56; margin: 20px 0;" />
+
+<p style="margin: 0 0 12px 0;">
+  <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/04-Description-Sections/Compilium-Section-Adaptive-Engine.jpg" alt="Adaptive Intelligence Engine section artwork" style="width: 100%; max-width: 100%; height: auto; border: 1px solid #2b4a56;" />
+</p>
+<h2 style="font-size: 24px; line-height: 1.3; margin: 0 0 10px 0;">Adaptive Intelligence Engine (CAIE)</h2>
+<p>CAIE is a <strong>strictly local</strong> adaptive optimization system. It uses deterministic and statistical contextual-bandit decision-making to evaluate frame-time observations and trial bounded, reversible policy adjustments against your configured FPS target.</p>
+<p style="text-align: center; font-size: 16px;"><strong>Observe &rarr; Evaluate &rarr; Adapt &rarr; Learn</strong></p>
+
+<table style="width: 100%; border-collapse: collapse; margin: 12px 0;">
+  <tr>
+    <td style="width: 48%; vertical-align: top; padding: 6px 10px 6px 0;">
+      <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Local-Intelligence.jpg" alt="Local decision-making illustration" style="width: 100%; max-width: 100%; height: auto; border: 1px solid #2b4a56;" />
+    </td>
+    <td style="width: 52%; vertical-align: top; padding: 6px 0 6px 10px;">
+      <h3 style="font-size: 18px; margin: 0 0 6px 0;">Local-Only Decision-Making</h3>
+      <p style="margin: 0 0 8px 0;">CAIE executes entirely inside the Minecraft client and operates independently of the HUD. It uses <strong>no LLM, no generative AI, and no external or cloud service</strong>, and requires no internet connection.</p>
+      <ol style="margin: 0; padding-left: 18px;">
+        <li><strong>Observe:</strong> Collect frame intervals and workload context in eligible windows.</li>
+        <li><strong>Evaluate:</strong> Compare against your FPS target to classify pressure.</li>
+        <li><strong>Adapt:</strong> Trial permitted actions within configured limits and cooldowns.</li>
+        <li><strong>Learn:</strong> Retain effective changes or revert unhelpful ones.</li>
+      </ol>
+    </td>
+  </tr>
+</table>
+
+<hr style="border: 0; border-top: 1px solid #2b4a56; margin: 20px 0;" />
+
+<h2 style="font-size: 24px; line-height: 1.3; margin: 0 0 10px 0;">Rendering &amp; Core Optimizations</h2>
+<table style="width: 100%; border-collapse: collapse; margin: 12px 0;">
+  <tr>
+    <td style="width: 50%; vertical-align: top; padding: 6px 10px 6px 0;">
+      <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Rendering.jpg" alt="Integrated rendering illustration" style="width: 100%; max-width: 100%; height: auto; border: 1px solid #2b4a56;" />
+      <h3 style="font-size: 18px; margin: 10px 0 6px 0;">Integrated Renderer</h3>
+      <p style="margin: 0;">Built on an Embeddium-derived client rendering foundation providing chunk rendering, visibility, and rendering-path efficiencies in one combined JAR.</p>
+    </td>
+    <td style="width: 50%; vertical-align: top; padding: 6px 0 6px 10px;">
+      <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Optimization.jpg" alt="Runtime optimization illustration" style="width: 100%; max-width: 100%; height: auto; border: 1px solid #2b4a56;" />
+      <h3 style="font-size: 18px; margin: 10px 0 6px 0;">Core &amp; Adapted Optimizations</h3>
+      <p style="margin: 0;">Targets redundant computations, allocations, particle accounting, entity visibility, caching, and resource handling—plus selected ImmediatelyFast, FerriteCore, and ModernFix adaptations.</p>
+    </td>
+  </tr>
+</table>
+
+<hr style="border: 0; border-top: 1px solid #2b4a56; margin: 20px 0;" />
+
+<h2 style="font-size: 24px; line-height: 1.3; margin: 0 0 10px 0;">Performance HUD, Frame Pacing &amp; Controls</h2>
+<table style="width: 100%; border-collapse: collapse; margin: 12px 0;">
+  <tr>
+    <td style="width: 50%; vertical-align: top; padding: 6px 10px 6px 0;">
+      <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Performance-HUD.jpg" alt="Performance HUD conceptual diagram" style="width: 100%; max-width: 100%; height: auto; border: 1px solid #2b4a56;" />
+    </td>
+    <td style="width: 50%; vertical-align: top; padding: 6px 0 6px 10px;">
+      <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Frame-Pacing.jpg" alt="Frame-time awareness conceptual diagram" style="width: 100%; max-width: 100%; height: auto; border: 1px solid #2b4a56;" />
+    </td>
+  </tr>
+</table>
+<ul>
+  <li><strong>Frame-Time Diagnostics:</strong> Track frame intervals, optional graphs, 1% / 0.1% lows (100 / 1,000 samples required), and P95 / P99 tail latency in advanced mode.</li>
+  <li><strong>CAIE Visibility:</strong> Inspect workload state, warmup progress (<code>frames &lt;n&gt;/60</code>), FPS target, active actions, and decision reasons.</li>
+  <li><strong>Dashboard &amp; Video Settings:</strong> Configure profiles, FPS target, Smart AI permissions, core switches, and HUD options directly from <strong>Options &rarr; Video Settings &rarr; Open Dashboard</strong>. Runtime settings persist in <code>config/compilium-settings.dat</code>.</li>
+</ul>
+
+<p style="margin: 12px 0;">
+  <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/03-Feature-Cards/Compilium-Feature-Customization.jpg" alt="Performance controls conceptual illustration" style="width: 100%; max-width: 100%; height: auto; border: 1px solid #2b4a56;" />
+</p>
+
+<hr style="border: 0; border-top: 1px solid #2b4a56; margin: 20px 0;" />
+
+<p style="margin: 0 0 12px 0;">
+  <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/04-Description-Sections/Compilium-Section-Compatibility.jpg" alt="Compatibility section artwork" style="width: 100%; max-width: 100%; height: auto; border: 1px solid #2b4a56;" />
+</p>
+<h2 style="font-size: 24px; line-height: 1.3; margin: 0 0 10px 0;">Compatibility &amp; Incompatible Mods</h2>
+
+<div style="background-color: #211516; color: #f2e4e5; border: 1px solid #8f3539; border-left: 4px solid #c24247; padding: 14px 16px; margin: 12px 0 16px 0;">
+  <p style="margin: 0 0 6px 0;"><strong>Do Not Install Alongside</strong></p>
+  <p style="margin: 0 0 6px 0;">Compilium already contains an integrated Embeddium-derived renderer. Remove these standalone mods before launching:</p>
+  <ul style="margin: 0; padding-left: 20px;">
+    <li><strong>Embeddium</strong></li>
+    <li><strong>Rubidium</strong></li>
+    <li><strong>Sodium Extras</strong> (<code>sodiumextras</code> / <code>embeddium_extra</code> / <code>rubidium_extra</code>)</li>
+    <li><strong>Chloride</strong> (<code>chloride</code>)</li>
+    <li><strong>TexTrue’s Embeddium Options</strong> (<code>textrues_embeddium_options</code>)</li>
+  </ul>
+</div>
+
+<p><strong>Optional Oculus Shader Support:</strong> Compatible with Oculus newer than <code>1.6.15</code> (tested with Oculus <code>1.8.0</code> with shaders OFF). Some adaptive actions are restricted while shaders are active. Shader compatibility varies by Oculus version and shaderpack; test your specific setup.</p>
+
+<p><strong>Performance Disclaimer:</strong> Actual FPS and frame-time results depend on your hardware, settings, mod list, scene complexity, and shaders. Compilium does not guarantee higher FPS on every configuration.</p>
+
+<h3 style="font-size: 18px; margin: 14px 0 6px 0;">Installation &amp; Upgrading</h3>
 <ol>
-    <li>Install Minecraft Java Edition 1.20.1 with a compatible Forge 47.x version.</li>
-    <li>Use Java 17 for the Minecraft instance.</li>
-    <li>Remove conflicting renderer mods and any older Compilium JAR.</li>
-    <li>Download Compilium V1.0.2 for Forge 1.20.1 from the <a href="https://www.curseforge.com/minecraft/mc-mods/compilium/files">Files tab</a>.</li>
-    <li>Place the JAR in your instance's <code>mods</code> directory.</li>
-    <li>Launch Minecraft and configure Compilium through Video Settings.</li>
+  <li>Install Minecraft Java Edition 1.20.1 with Forge 47.4.32 (or compatible Forge 47.x) and Java 17.</li>
+  <li>Remove any incompatible renderer mods listed above and any older Compilium JAR from <code>mods/</code>.</li>
+  <li>Download <strong><code>compilium-1.1.0.jar</code></strong> from the <a href="https://www.curseforge.com/minecraft/mc-mods/compilium/files">Files tab</a> and place it in <code>mods/</code>.</li>
+  <li>Keep only one Compilium JAR in the instance at a time.</li>
 </ol>
-<p><strong>Keep only one Compilium JAR in the instance at a time.</strong></p>
 
-<hr>
+<hr style="border: 0; border-top: 1px solid #2b4a56; margin: 20px 0;" />
 
-<h2 style="font-size: 25px;">Frequently asked questions</h2>
-<h3>Does Compilium replace Embeddium?</h3>
-<p>Yes. The combined build includes its own modified Embeddium-derived renderer. Install Compilium by itself without a separate Embeddium or Rubidium JAR.</p>
-<h3>Does Smart AI require an internet connection?</h3>
-<p>No. Its optimization decisions and feedback are processed locally, without an external AI service.</p>
-<h3>Will Compilium automatically lower graphics quality?</h3>
-<p>Adaptive actions may change supported visual settings when enabled and permitted. You can control the actions or disable adaptive optimization while keeping the core optimizations.</p>
-<h3>Does Compilium guarantee more FPS?</h3>
-<p>No. The aim is efficient rendering and better-informed performance management. Actual results depend on your hardware, workload, settings, shaders and modpack.</p>
-<h3>Can I use Oculus?</h3>
-<p>Yes, with a compatible Oculus version and shaderpack. Some adaptive actions are restricted while shaders are active. Test your specific combination.</p>
-<h3>Is Compilium client-side?</h3>
-<p>Yes. Install it in your Minecraft client. A dedicated server does not require Compilium.</p>
-<h3>Can I include Compilium in a modpack?</h3>
-<p>Yes, subject to the applicable software licenses and platform requirements. Remove incompatible mods and test the modpack configuration before distribution.</p>
+<h2 style="font-size: 24px; line-height: 1.3; margin: 0 0 10px 0;">Frequently Asked Questions</h2>
+<p><strong>Does Compilium replace Embeddium?</strong><br />
+Yes. The release JAR bundles its own Embeddium-derived client renderer. Do not install Embeddium or Rubidium alongside it.</p>
+<p><strong>Does Smart AI (CAIE) use an LLM or internet connection?</strong><br />
+No. It runs strictly locally using statistical/contextual-bandit logic with no generative AI, no LLM, and no cloud service.</p>
+<p><strong>Will Compilium change visual settings automatically?</strong><br />
+Only when adaptive optimization is enabled and specific actions are permitted in the Dashboard. You can restrict actions or disable adaptive mode while keeping core optimizations active.</p>
+<p><strong>Is Compilium required on dedicated servers?</strong><br />
+No. It is a client-side renderer packaged with <code>displayTest="NONE"</code>.</p>
 
-<hr>
+<hr style="border: 0; border-top: 1px solid #2b4a56; margin: 20px 0;" />
 
-<h2 style="font-size: 25px;">Open source &amp; credits</h2>
-<p>Compilium is developed and maintained by <strong><a href="https://github.com/SoumyajitXD">SoumyajitXD</a></strong>. Its integrated renderer is derived from <a href="https://github.com/FiniteReality/embeddium">Embeddium</a>, itself built on the work of <a href="https://github.com/Asek3/Rubidium">Rubidium</a> and <a href="https://github.com/CaffeineMC/sodium">Sodium</a>. Credit goes to their developers and contributors, and all additional third-party authors.</p>
+<h2 style="font-size: 24px; line-height: 1.3; margin: 0 0 10px 0;">Open Source, Licensing &amp; Upstream Credits</h2>
+<p>Developed by <strong><a href="https://github.com/SoumyajitXD">SoumyajitXD</a></strong>. Compilium is distributed under the combined license expression <strong><code>Apache-2.0 AND LGPL-3.0-only AND LGPL-3.0-or-later AND MIT</code></strong>, with each component retaining its own terms:</p>
 <ul>
-    <li><strong>Original Compilium code:</strong> Apache-2.0.</li>
-    <li><strong>Embeddium-derived renderer and applicable modifications:</strong> LGPL-3.0-only.</li>
-    <li><strong>Principal combined-work expression:</strong> Apache-2.0 AND LGPL-3.0-only.</li>
+  <li><strong>Compilium original code:</strong> <code>Apache-2.0</code></li>
+  <li><strong>Embeddium / Rubidium / Sodium-derived renderer:</strong> <code>LGPL-3.0-only</code> &mdash; credit to <a href="https://github.com/FiniteReality/embeddium">Embeddium</a> (<code>embeddedt</code>), <a href="https://github.com/Asek3/Rubidium">Rubidium</a> (<code>NanoLive</code>), and <a href="https://github.com/CaffeineMC/sodium">Sodium</a> (<code>CaffeineMC</code>) contributors.</li>
+  <li><strong>Selected ImmediatelyFast adaptations:</strong> <code>LGPL-3.0-or-later</code></li>
+  <li><strong>Selected FerriteCore adaptations:</strong> <code>MIT</code> (Copyright &copy; 2020 malte0811)</li>
+  <li><strong>Selected ModernFix adaptations:</strong> <code>LGPL-3.0-or-later</code></li>
 </ul>
-<p>Each component retains its applicable license. Corresponding source, modification and recombination materials, notices and additional third-party license terms are available in the repository.</p>
-<p><a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/LICENSE">License</a> &nbsp;·&nbsp; <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/LICENSING.md">Licensing framework</a> &nbsp;·&nbsp; <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/NOTICE">Notice</a> &nbsp;·&nbsp; <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/THIRD_PARTY_NOTICES.md">Third-party notices</a> &nbsp;·&nbsp; <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/SOURCE_PROVENANCE.md">Source provenance</a> &nbsp;·&nbsp; <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/MODIFICATIONS.md">Modification notices</a></p>
+<p>
+  <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/LICENSE">License</a> &nbsp;&middot;&nbsp;
+  <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/LICENSING.md">Licensing Framework</a> &nbsp;&middot;&nbsp;
+  <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/NOTICE">Notice</a> &nbsp;&middot;&nbsp;
+  <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/THIRD_PARTY_NOTICES.md">Third-Party Notices</a> &nbsp;&middot;&nbsp;
+  <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/SOURCE_PROVENANCE.md">Source Provenance</a> &nbsp;&middot;&nbsp;
+  <a href="https://github.com/SoumyajitXD/Compilium/blob/Forge1.20.1/MODIFICATIONS.md">Modification Notices</a>
+</p>
 
-<h2 style="font-size: 25px;">Support &amp; development</h2>
-<p>Found a crash or unexpected optimization behavior? Include your Compilium and Forge versions, mod list, reproduction steps and relevant logs when reporting an issue.</p>
-<p style="text-align: center;"><strong><a href="https://github.com/SoumyajitXD/Compilium">GitHub repository</a> &nbsp;·&nbsp; <a href="https://github.com/SoumyajitXD/Compilium/issues">Issue tracker</a> &nbsp;·&nbsp; <a href="https://github.com/SoumyajitXD/Compilium/tree/Forge1.20.1/Compilium">Source code</a></strong></p>
-<p style="text-align: center;"><img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/01-Core-Identity/Compilium-Wordmark-Horizontal.jpg" alt="Compilium horizontal wordmark with the new cyan minimal C emblem." style="width: 100%;"></p>
-<p style="text-align: center; font-size: 23px;"><strong>Compilium — Performance. Engineered.</strong></p>
-<p style="text-align: center; font-size: 18px;"><strong>Every frame matters.</strong></p>
+<h2 style="font-size: 24px; line-height: 1.3; margin: 16px 0 8px 0;">Links &amp; Support</h2>
+<p>When reporting an issue, include your Compilium and Forge versions, mod list, reproduction steps, and relevant logs.</p>
+<p style="text-align: center;">
+  <strong><a href="https://www.curseforge.com/minecraft/mc-mods/compilium">CurseForge Page</a></strong> &nbsp;&middot;&nbsp;
+  <strong><a href="https://github.com/SoumyajitXD/Compilium">GitHub Repository</a></strong> &nbsp;&middot;&nbsp;
+  <strong><a href="https://github.com/SoumyajitXD/Compilium/issues">Issue Tracker</a></strong> &nbsp;&middot;&nbsp;
+  <strong><a href="https://github.com/SoumyajitXD/Compilium/tree/Forge1.20.1/Compilium">Source Code</a></strong>
+</p>
+
+<p style="text-align: center; margin: 18px 0 8px 0;">
+  <img src="https://raw.githubusercontent.com/SoumyajitXD/Compilium/Forge1.20.1/Assets/01-Core-Identity/Compilium-Wordmark-Horizontal.jpg" alt="Compilium horizontal wordmark" style="width: 100%; max-width: 100%; height: auto;" />
+</p>
+<p style="text-align: center; font-size: 16px;"><strong>Compilium &mdash; Performance. Engineered.</strong></p>
+
+</div>
