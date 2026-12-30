@@ -1,0 +1,25 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.soumyajit.compilium.ferritecore.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "embeddium-refmap.json",
+  "plugin": "com.soumyajit.compilium.mixin.UpstreamMixinPlugin",
+  "mixins": [
+    "blockstatecache.FaceSturdyCacheMixin",
+    "fastmap.FastMapStateHolderMixin"
+  ],
+  "client": [
+    "mrl.ModelResourceLocationMixin",
+    "modelsides.SimpleBakedModelMixin",
+    "predicates.AndConditionMixin",
+    "predicates.OrConditionMixin",
+    "predicates.KeyValueConditionMixin",
+    "dedupbakedquad.BakedQuadAccess",
+    "dedupbakedquad.SimpleModelBuilderMixin",
+    "dedupmultipart.MixinMultipartBuilder"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

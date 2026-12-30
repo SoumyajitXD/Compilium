@@ -122,7 +122,7 @@ public final class WorkloadClassifier {
         boolean cpuPressure = gpuValid && s.meanMs() > target * 1.10 && s.gpuMs() < target * 0.55;
         boolean chunkPressure = s.chunkQueueDepth() >= 16 || (s.chunkQueueDepth() >= 8 && s.meanMs() > target * 1.05);
         boolean particles = Double.isFinite(s.particleRate()) && s.particleRate() >= 120.0;
-        boolean entities = Double.isFinite(s.entityLoad()) && s.entityLoad() >= 80.0;
+        boolean entities = Double.isFinite(s.entityLoad()) && s.entityLoad() >= 300.0;
         boolean shaders = s.shadersActive() && s.meanMs() > target * 1.10;
         boolean shift = s.regime() != null && s.regime().shiftDetected();
 
@@ -132,7 +132,12 @@ public final class WorkloadClassifier {
             return new Result(Kind.MIXED, 0.60, "concurrent workload pressures (" + domainSignals + " domains)");
         }
         if (gpuPressure) {
-            return new Result(Kind.GPU_PRESSURE_SUSPECTED, 0.72,
+            double gpuRatio = s.gpuMs() / target;
+            double frameRatio = s.meanMs() / target;
+            double severity = Math.max(0.0, (gpuRatio - 0.80) * 0.30)
+                    + Math.max(0.0, (frameRatio - 0.95) * 0.15);
+            double confidence = Math.max(0.50, Math.min(0.95, 0.50 + severity));
+            return new Result(Kind.GPU_PRESSURE_SUSPECTED, confidence,
                     "GL timer elapsed near/above frame budget; GPU utilization unmeasured");
         }
         if (cpuPressure) {
@@ -147,7 +152,7 @@ public final class WorkloadClassifier {
             return new Result(Kind.HIGH_PARTICLE_ACTIVITY, 0.65, "elevated particle rate (>= 120/s)");
         }
         if (entities) {
-            return new Result(Kind.HIGH_ENTITY_COUNT, 0.65, "elevated entity count (>= 80)");
+            return new Result(Kind.HIGH_ENTITY_COUNT, 0.65, "elevated entity count (>= 300)");
         }
         if (shaders) {
             return new Result(Kind.SHADERS_WITH_SLOW_FRAMES, 0.60, "shaders active above target budget");
@@ -183,7 +188,7 @@ public final class WorkloadClassifier {
         }
 
         boolean particles = Double.isFinite(particleRate) && particleRate >= 120.0;
-        boolean entities = Double.isFinite(entityLoad) && entityLoad >= 80.0;
+        boolean entities = Double.isFinite(entityLoad) && entityLoad >= 300.0;
         boolean shaders = shadersActive && Double.isFinite(meanMs) && meanMs > 18.0;
         boolean chunkShift = regime != null && regime.shiftDetected();
 
@@ -195,7 +200,7 @@ public final class WorkloadClassifier {
             return new Result(Kind.HIGH_PARTICLE_ACTIVITY, 0.65, "elevated particle rate (>= 120/s); bottleneck unverified");
         }
         if (entities) {
-            return new Result(Kind.HIGH_ENTITY_COUNT, 0.65, "elevated entity count (>= 80); bottleneck unverified");
+            return new Result(Kind.HIGH_ENTITY_COUNT, 0.65, "elevated entity count (>= 300); bottleneck unverified");
         }
         if (shaders) {
             return new Result(Kind.SHADERS_WITH_SLOW_FRAMES, 0.60, "shaders active above target budget; cause unknown");
@@ -209,7 +214,7 @@ public final class WorkloadClassifier {
     private static String buildMixedExplanation(boolean particles, boolean entities, boolean shaders, boolean chunkShift) {
         StringBuilder sb = new StringBuilder("concurrent signals (cause unknown):");
         if (particles) sb.append(" particles>=120/s");
-        if (entities) sb.append(" entities>=80");
+        if (entities) sb.append(" entities>=300");
         if (shaders) sb.append(" shaders+mean>18ms");
         if (chunkShift) sb.append(" regime_shift");
         return sb.toString();

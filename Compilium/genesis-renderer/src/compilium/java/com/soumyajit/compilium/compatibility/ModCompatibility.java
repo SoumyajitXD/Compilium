@@ -31,6 +31,23 @@ public final class ModCompatibility {
         UNKNOWN_VERSION
     }
 
+    /**
+     * Explicit compatibility policy for standalone mods that overlap with Compilium's
+     * embedded renderer, integrated optimization modules, or native Extras parity.
+     */
+    public enum CompatibilityPolicy {
+        /** Provided internally inside Compilium's jar (do not install separately). */
+        EMBEDDED_COMPATIBILITY_PROVIDER,
+        /** Compilium defers its embedded module to the standalone mod when installed. */
+        DEFER_TO_STANDALONE,
+        /** Optional client-side mod supported with conservative runtime safety gates. */
+        SUPPORTED_OPTIONAL_CLIENT,
+        /** Unsupported standalone mod that conflicts with Compilium mixins or screens. */
+        INCOMPATIBLE_STANDALONE,
+        /** No explicit policy recorded. */
+        UNKNOWN
+    }
+
     public record ParsedVersion(int major, int minor, int patch, String qualifier, String raw)
             implements Comparable<ParsedVersion> {
         @Override
@@ -138,6 +155,37 @@ public final class ModCompatibility {
             "rubidium_extra", SODIUM_EXTRAS_RANGE,
             "chloride", CHLORIDE_RANGE
     );
+
+    private static final Map<String, CompatibilityPolicy> MOD_POLICIES = Map.ofEntries(
+            Map.entry("embeddium", CompatibilityPolicy.EMBEDDED_COMPATIBILITY_PROVIDER),
+            Map.entry("rubidium", CompatibilityPolicy.EMBEDDED_COMPATIBILITY_PROVIDER),
+            Map.entry("ferritecore", CompatibilityPolicy.DEFER_TO_STANDALONE),
+            Map.entry("modernfix", CompatibilityPolicy.DEFER_TO_STANDALONE),
+            Map.entry("immediatelyfast", CompatibilityPolicy.DEFER_TO_STANDALONE),
+            Map.entry("oculus", CompatibilityPolicy.SUPPORTED_OPTIONAL_CLIENT),
+            Map.entry("iris", CompatibilityPolicy.SUPPORTED_OPTIONAL_CLIENT),
+            Map.entry("sodium", CompatibilityPolicy.INCOMPATIBLE_STANDALONE),
+            Map.entry("sodiumextras", CompatibilityPolicy.INCOMPATIBLE_STANDALONE),
+            Map.entry("embeddium_extra", CompatibilityPolicy.INCOMPATIBLE_STANDALONE),
+            Map.entry("rubidium_extra", CompatibilityPolicy.INCOMPATIBLE_STANDALONE),
+            Map.entry("chloride", CompatibilityPolicy.INCOMPATIBLE_STANDALONE),
+            Map.entry("textrues_embeddium_options", CompatibilityPolicy.INCOMPATIBLE_STANDALONE)
+    );
+
+    public static CompatibilityPolicy policyFor(String modId) {
+        if (modId == null) {
+            return CompatibilityPolicy.UNKNOWN;
+        }
+        return MOD_POLICIES.getOrDefault(modId, CompatibilityPolicy.UNKNOWN);
+    }
+
+    public static Map<String, CompatibilityPolicy> allPolicies() {
+        return MOD_POLICIES;
+    }
+
+    public static boolean isIncompatibleStandaloneMod(String modId) {
+        return policyFor(modId) == CompatibilityPolicy.INCOMPATIBLE_STANDALONE;
+    }
 
     private static volatile boolean irisLookupAttempted;
     private static volatile Method irisGetInstance;
@@ -381,21 +429,46 @@ public final class ModCompatibility {
         }
     }
 
+    /** Returns a lightweight identifier for the currently selected Oculus shaderpack, or "" when absent/unavailable. */
+    public static String activeShaderPackKey(OculusState state) {
+        if (state == OculusState.ABSENT || state == OculusState.UNKNOWN || state == OculusState.SHADERS_DISABLED) {
+            return "";
+        }
+        if (PipelineAccess.GET_CURRENT_PACK_NAME == null) {
+            return "";
+        }
+        try {
+            Object name = PipelineAccess.GET_CURRENT_PACK_NAME.invoke(null);
+            return name instanceof String s ? s : "";
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            return "";
+        }
+    }
+
     private static final class PipelineAccess {
         private static final Method GET_MANAGER;
         private static final Method GET_GENERATION;
+        private static final Method GET_CURRENT_PACK_NAME;
 
         static {
             Method manager = null;
             Method generation = null;
+            Method packName = null;
             try {
-                manager = Class.forName("net.irisshaders.iris.Iris").getMethod("getPipelineManager");
+                Class<?> irisClass = Class.forName("net.irisshaders.iris.Iris");
+                manager = irisClass.getMethod("getPipelineManager");
                 generation = manager.getReturnType().getMethod("getVersionCounterForSodiumShaderReload");
+                try {
+                    packName = irisClass.getMethod("getCurrentPackName");
+                } catch (ReflectiveOperationException | LinkageError | SecurityException ignored) {
+                    packName = null;
+                }
             } catch (ReflectiveOperationException | LinkageError | SecurityException ignored) {
                 // The public IrisApi shader state and renderer reload hooks still apply.
             }
             GET_MANAGER = manager;
             GET_GENERATION = generation;
+            GET_CURRENT_PACK_NAME = packName;
         }
     }
 

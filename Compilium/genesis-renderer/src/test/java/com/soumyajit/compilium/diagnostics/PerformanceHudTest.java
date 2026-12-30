@@ -1,5 +1,6 @@
 package com.soumyajit.compilium.diagnostics;
 
+import com.soumyajit.compilium.caie.CaieDiagnosticState;
 import com.soumyajit.compilium.config.CompiliumConfigSchema;
 import com.soumyajit.compilium.config.CompiliumConfigService;
 import com.soumyajit.compilium.config.CompiliumConfigSnapshot;
@@ -180,5 +181,49 @@ class PerformanceHudTest {
         assertEquals("BOTTOM_RIGHT", reopened.committed().hudPosition());
         assertEquals(1.25, reopened.committed().hudScale(), 1e-6);
         assertEquals(500, reopened.committed().hudUpdateIntervalMs());
+    }
+
+    @Test
+    void diagnosticStateAppearsOnlyInAdvancedModeWhenPopulated() {
+        double[] samples = new double[120];
+        java.util.Arrays.fill(samples, 16.0);
+        FrameTimeStatistics.Summary s = FrameTimeStatistics.summarize(samples, 120);
+
+        CaieDiagnosticState populated = new CaieDiagnosticState(
+                "ACTIVE", "entity_heavy", 0.84, "APPLY:PARTICLES", "low confidence", 1, "RETAIN", true);
+        CaieDiagnosticState empty = CaieDiagnosticState.EMPTY;
+
+        // MINIMAL must ignore diagnosticState completely
+        Map<String, Object> vals = new LinkedHashMap<>(CompiliumConfigSchema.defaultsMap());
+        vals.put("extras.hudMode", "MINIMAL");
+        var minSnap = CompiliumConfigSnapshot.validated(2, 1L, vals, Map.of());
+        var minHud = PerformanceHudFormatter.format(minSnap, s, 62.5, "CAIE: ACTIVE", "Opts", "", "", "", populated);
+        assertEquals(1, minHud.lineCount());
+        assertFalse(minHud.lines()[0].contains("entity_heavy"));
+
+        // DETAILED must remain untouched
+        vals.put("extras.hudMode", "DETAILED");
+        var detSnap = CompiliumConfigSnapshot.validated(2, 2L, vals, Map.of());
+        var detBase = PerformanceHudFormatter.format(detSnap, s, 62.5, "CAIE: ACTIVE", "Opts", "", "", "", null);
+        var detWithDiag = PerformanceHudFormatter.format(detSnap, s, 62.5, "CAIE: ACTIVE", "Opts", "", "", "", populated);
+        assertEquals(detBase.lineCount(), detWithDiag.lineCount());
+        assertArrayEquals(java.util.Arrays.copyOf(detBase.lines(), detBase.lineCount()),
+                java.util.Arrays.copyOf(detWithDiag.lines(), detWithDiag.lineCount()));
+
+        // ADVANCED omits empty diagnosticState (no clutter)
+        vals.put("extras.hudMode", "ADVANCED");
+        var advSnap = CompiliumConfigSnapshot.validated(2, 3L, vals, Map.of());
+        var advBase = PerformanceHudFormatter.format(advSnap, s, 62.5, "CAIE: ACTIVE", "Opts: 3/8", "", "", "", null);
+        var advEmpty = PerformanceHudFormatter.format(advSnap, s, 62.5, "CAIE: ACTIVE", "Opts: 3/8", "", "", "", empty);
+        assertEquals(advBase.lineCount(), advEmpty.lineCount());
+
+        // ADVANCED renders compact diagnostic line when populated
+        var advPop = PerformanceHudFormatter.format(advSnap, s, 62.5, "CAIE: ACTIVE", "Opts: 3/8", "", "", "", populated);
+        assertEquals(advBase.lineCount() + 1, advPop.lineCount());
+        String joined = String.join("\n", java.util.Arrays.copyOf(advPop.lines(), advPop.lineCount()));
+        assertTrue(joined.contains("entity_heavy"));
+        assertTrue(joined.contains("84%"));
+        assertTrue(joined.contains("low confidence"));
+        assertTrue(joined.contains("susp 1"));
     }
 }

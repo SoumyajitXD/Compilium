@@ -439,7 +439,7 @@ public final class CompiliumClient {
                 "entityNameTagNoAlloc", snap.entityNameTagNoAlloc()
         );
         BenchmarkCaptureSession.CaptureMetadata meta = new BenchmarkCaptureSession.CaptureMetadata(
-                "1.0.2",
+                "1.1.0-dev.1",
                 snap.performanceProfile(),
                 snap.targetFps(),
                 snap.adaptiveEnabled(),
@@ -458,7 +458,7 @@ public final class CompiliumClient {
         java.nio.file.Path dir = FMLPaths.GAMEDIR.get().resolve("compilium-benchmarks");
         maintenanceScheduler.submit(BoundedTaskScheduler.Priority.LOW, "benchmark_export", () -> {
             try {
-                BenchmarkCaptureSession.ExportResult res = benchmarkCapture.exportToDirectory(dir, "compilium-v1.0.2", meta);
+                BenchmarkCaptureSession.ExportResult res = benchmarkCapture.exportToDirectory(dir, "compilium-v1.1.0-dev.1", meta);
                 lastExportPath = res.jsonPath().toString();
                 Compilium.LOGGER.info("Exported Compilium benchmark capture: {} ({} samples)", res.jsonPath(), res.summary().base().sampleCount());
             } catch (Exception ex) {
@@ -526,6 +526,12 @@ public final class CompiliumClient {
     /** Experimental frame-cadence prediction; NaN means no observations exist. */
     public static double predictedFrameMs() {
         return adaptiveEngine == null ? Double.NaN : adaptiveEngine.predictedFrameMs();
+    }
+
+    /** Compact CAIE + CAML diagnostic state for Advanced HUD mode only. */
+    public static com.soumyajit.compilium.caie.CaieDiagnosticState caieDiagnosticState() {
+        DiagnosticAdaptiveRuntime rt = caie.runtime();
+        return rt == null ? com.soumyajit.compilium.caie.CaieDiagnosticState.EMPTY : rt.diagnosticState();
     }
 
     /** Snapshot used for diagnostics inspection; never queried on a render hot path. */

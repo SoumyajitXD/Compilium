@@ -1,61 +1,22 @@
-# Compilium 1.0.2 development sources (Minecraft Forge 1.20.1)
+# Compilium 1.1.0 ("Operation Singularity")
 
-**Compilium** is a client-side performance optimization mod for Minecraft Java Edition 1.20.1 (Forge). It combines Compilium's adaptive optimization, frame-pacing, configuration transaction, compatibility, and diagnostics subsystems with an integrated, modified **Embeddium**-derived renderer (`genesis-renderer/`).
+Compilium is a universal client/server Minecraft **1.20.1** Forge (**47.4.32**) performance platform with an integrated Embeddium-derived client renderer, CAIE/CAML adaptive optimization engine, configurable core optimizations, diagnostics, and selected source adaptations from ImmediatelyFast, FerriteCore, and ModernFix. **Java 17** is required.
 
-The development sources include configurable core optimizations, CAIE, performance telemetry and graphics controls. The integrated reobfuscated renderer JAR provides Embeddium/Rubidium compatibility metadata and should replace overlapping renderer replacements. Final runtime approval requires developer testing of the exact release artifact.
+- **Target**: Minecraft `1.20.1` | Forge `47.4.32` | Java `17` (universal client/server)
+- **CurseForge Release Type**: **Release**
+- **Config note**: Runtime settings persisted in `config/compilium-settings.dat` override TOML defaults where applicable.
+- **Artifact**: `genesis-renderer/build/libs/compilium-1.1.0.jar` (the root build is a standalone regression-verification build and must not be installed in a Minecraft instance).
 
-> **Upstream Attribution:** The integrated renderer under `genesis-renderer/` is derived from [Embeddium](https://github.com/FiniteReality/embeddium) (branch `20.1/forge`, revision `dee0ebde6aea8b158613cd3b8ea5cdf0c1f6a9bf`), which itself derives from Rubidium and Sodium. See [LICENSING.md](LICENSING.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md), and [MODIFICATIONS.md](MODIFICATIONS.md).
+## Validation Summary
 
-## Repository Layout
+Promoted code-frozen from `1.1.0-rc.3` to `1.1.0` (version metadata and documentation only; zero functional code diff).
 
-- `src/` — Core Compilium modules, unit/regression tests, JMH benchmarks, and preserved `historicalDev10` regression sources.
-- `genesis-renderer/` — Integrated Embeddium-derived renderer (`LGPL-3.0-only`) combined with `src/compilium/` (`Apache-2.0`) to produce the combined `compilium-1.0.2.jar`.
-- `neutral-benchmark-recorder/` — Separate Forge workload-driving/recording subproject with no dependency on Compilium production packages.
-- `scripts/` — Offline qualification and contract-audit utilities.
-- `docs/` — Architecture, compatibility, provenance, and licensing documentation.
+Manual runtime testing on `compilium-1.1.0-rc.3.jar` (Minecraft `1.20.1`, Forge `47.4.32`, Java `17.0.15`, Intel UHD Graphics 730, OpenGL `4.6.0 - Build 32.0.101.7088`) passed cleanly on the tested paths:
+- Isolated test (`compilium-1.1.0-rc.3.jar` + `oculus-mc1.20.1-1.8.0.jar`, `shaders=false`, 16 RD / 16 SD, Overworld village survival): 143–163 FPS (`AVG 130–167`, `P95 9.7–12.1 ms`, `P99 13.8–16.0 ms`, GL timer `5.0–6.6 ms`, `Core switches: 8/8`, `IF 3/4 | FC 7/10 | MF 20/20`), clean CAIE state transitions, `20.0 TPS` server ticks, clean save and exit, zero Compilium errors/exceptions.
+- Full modpack test (Still Watching Next, 50+ mods including Still Watching Core `1.1.1-rc.1`, Oculus `1.8.0`, EMF/ETF, Xaero's, FancyMenu, JEI, TaCZ, `shaders=false`, 13.7-minute Overworld survival): zero Compilium errors/exceptions and clean exit.
 
-## Building from a Fresh Clone
+**Unverified scope in supplied `rc.3` logs**: Overworld with `shaders=false` only (no Nether/End transition and no active shaderpack pass were recorded in those logs).
 
-### Prerequisites
+## Licensing
 
-- **Java 17 (JDK 17)** — Required for both the Gradle JVM and Java compilation (`JAVA_HOME` must point to JDK 17; newer JDKs such as Java 21/25 are not supported by ForgeGradle 6 / ModDevGradle LegacyForge).
-- **Network access on first build** — Required to resolve Gradle, Forge, Minecraft, Fabric API metadata, and official Mojang `client_mappings` (verified by SHA-1 and pinned SHA-256 into `$GRADLE_USER_HOME/caches/embeddium-mappings/embeddium_mappings_1.20.1.txt`; never committed to Git).
-
-### 1. Integrated Renderer & Combined Mod Build (`genesis-renderer/`)
-
-The combined production mod JAR is built by `genesis-renderer/`:
-
-```bash
-cd genesis-renderer
-./gradlew --no-daemon test reobfJar
-```
-
-On Windows PowerShell:
-
-```powershell
-$env:JAVA_HOME = "C:\Path\To\jdk-17"
-$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-Push-Location genesis-renderer
-.\gradlew.bat --no-daemon test reobfJar
-Pop-Location
-```
-
-### 2. Root Compilium Build & Regression Suite
-
-```bash
-./gradlew --no-daemon build verifyProductionJar
-```
-
-> **Note on Forge versions:** The root project targets Forge `47.4.29` (ForgeGradle `6.0.54`, Gradle `8.8`), while `genesis-renderer/` retains upstream Embeddium's pinned Forge `47.3.0` (ModDevGradle LegacyForge `2.0.63-beta`, Gradle `8.10`). Both target `forge_version_range=[47,)` on Minecraft `1.20.1` with Java 17.
-
-- **Build & Recombination Guide:** See [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md) for full details on Java 17 requirements, pinned Mojang mapping verification, and modifying/recombining the `LGPL-3.0-only` renderer.
-
-## Licensing Summary
-
-Compilium is distributed under the **`Apache-2.0 AND LGPL-3.0-only`** licensing framework:
-
-- **Original Compilium code**: `Apache-2.0` (Copyright © 2026 Soumyajit Biswas).
-- **Integrated Embeddium/Sodium/Rubidium renderer**: `LGPL-3.0-only`.
-- **Additional third-party components**: MIT (Reese's Sodium Options, MixinExtras Forge 0.3.5), BSD-3-Clause (ASM `ClassConstantPoolParser`), Apache-2.0 + CERN notice (`MergeSort`), Apache-2.0 (`ShaderWorkarounds`).
-
-See [LICENSING.md](LICENSING.md) (Compilium Open Source License Notice), [NOTICE](NOTICE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [MODIFICATIONS.md](MODIFICATIONS.md), [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md), and [LICENSES/](LICENSES/) for full details.
+Original Compilium code is licensed under **Apache-2.0**. The integrated Embeddium/Sodium-derived renderer and upstream-derived components (ImmediatelyFast, FerriteCore, ModernFix) retain their original upstream licenses (`LGPL-3.0-only`, `LGPL-3.0-or-later`, `MIT`). See `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `LICENSE_MATRIX.md`, `UPSTREAM_PROVENANCE.md`, `UPSTREAM_MODIFICATIONS.md`, and `BUILD_INSTRUCTIONS.md`.

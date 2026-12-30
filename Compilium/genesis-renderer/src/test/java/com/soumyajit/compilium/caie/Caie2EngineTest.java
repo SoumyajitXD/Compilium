@@ -466,7 +466,7 @@ final class Caie2EngineTest {
         assertEquals(WorkloadClassifier.Kind.HIGH_PARTICLE_ACTIVITY,
                 WorkloadClassifier.classify(features(60, 22.0, 0.0, 150.0, 20.0, 0.5, 0, false), stable).kind());
         assertEquals(WorkloadClassifier.Kind.HIGH_ENTITY_COUNT,
-                WorkloadClassifier.classify(features(60, 22.0, 0.0, 30.0, 100.0, 0.5, 0, false), stable).kind());
+                WorkloadClassifier.classify(features(60, 22.0, 0.0, 30.0, 350.0, 0.5, 0, false), stable).kind());
         assertEquals(WorkloadClassifier.Kind.SHADERS_WITH_SLOW_FRAMES,
                 WorkloadClassifier.classify(features(60, 22.0, 0.0, 30.0, 20.0, 0.5, 0, true), stable).kind());
         assertEquals(WorkloadClassifier.Kind.FRAME_TIME_SHIFT,

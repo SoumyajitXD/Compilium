@@ -206,7 +206,8 @@ public final class DiagnosticOverlay {
                 bottleneckLine = CompiliumClient.bottleneckHudLine();
             }
             if (snap.hudShowOptimizations()) {
-                optLine = CompiliumClient.coreOptionsSummary();
+                optLine = CompiliumClient.coreOptionsSummary() + " | "
+                        + com.soumyajit.compilium.mixin.UpstreamMixinPlugin.selectionSummary();
             }
         }
         String captureLine = CompiliumClient.isBenchmarkCaptureActive() ? CompiliumClient.benchmarkCaptureStatusLine() : "";
@@ -214,7 +215,8 @@ public final class DiagnosticOverlay {
         double fps = recorder == null ? Double.NaN : recorder.windowedFps(now, 1_000_000_000L);
         String gpuLine = PerformanceHudFormatter.showsGpuMetric(snap) ? LwjglGpuTimerTelemetry.hudLine(now) : "";
         cachedHud = PerformanceHudFormatter.format(snap, summary, fps, adaptiveLine, optLine,
-                gpuLine, bottleneckLine, captureLine);
+                gpuLine, bottleneckLine, captureLine,
+                hudMode == PerformanceHudConfig.Mode.ADVANCED ? CompiliumClient.caieDiagnosticState() : null);
 
         if (fullDiagnostics) {
             controllerLine = String.join(" | ", CompiliumClient.activeModuleIds());

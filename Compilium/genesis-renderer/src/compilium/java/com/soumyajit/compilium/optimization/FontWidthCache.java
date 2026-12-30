@@ -108,7 +108,8 @@ public final class FontWidthCache {
     }
 
     private void flushPendingInvalidate() {
-        if (pendingInvalidate.getAndSet(false)) {
+        // Avoid an atomic read-modify-write on every width lookup when no reload is pending.
+        if (pendingInvalidate.get() && pendingInvalidate.getAndSet(false)) {
             clearArrays();
             lastCallWasHit = false;
         }

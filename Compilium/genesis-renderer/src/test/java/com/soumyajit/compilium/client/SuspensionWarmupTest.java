@@ -502,7 +502,7 @@ class SuspensionWarmupTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {5, 10, 12, 15, 20, 30, 60, 120, 150, 240})
+    @ValueSource(ints = {5, 10, 12, 15, 20, 30, 60, 74, 120, 150, 240})
     void steadyPacingSuppliesEligibleEvidenceWithoutLoweringTheSampleMinimum(int fps) {
         Scenario s = new Scenario();
         double frameMs = 1000.0 / fps;
@@ -590,6 +590,38 @@ class SuspensionWarmupTest {
     }
 
     @Test
+    void warmupHudNeverEmitsBareUnknownWorkloadLine() {
+        Scenario s = new Scenario();
+        s.present(Double.NaN);
+        s.advance(WARMUP / 3, Double.NaN);
+        String hud = s.runtime().hudDetails();
+        for (String line : hud.split("\\n")) {
+            assertNotEquals("unknown", line.trim(), "HUD must not emit a bare 'unknown' line during warmup");
+        }
+        assertTrue(hud.contains("Workload collecting baseline"), "Expected labelled warmup placeholder");
+        assertTrue(hud.contains("frames 0/60"), "Expected live window progress counter");
+    }
+
+    @Test
+    void camlWindowModeUnlocksSustainedChaosWhileSingleFrameSpikeRemainsVetoed() {
+        var engine = new com.soumyajit.compilium.ml.CamlEngine();
+        engine.setTargetBudgetMs(1000.0 / 60.0);
+        var out = new com.soumyajit.compilium.ml.CamlPrediction();
+        // Warm up baseline at ~10ms, low entities/particles
+        for (int i = 0; i < 60; i++) {
+            assertTrue(engine.observeAndPredict(10.0, 10.0, 1.0, 0.0, 0.05, 0.05, false, 0.25, 0.0, false, 0.0, out));
+        }
+        // Single isolated 200ms GC spike with normal workload must remain flagged as outlier
+        assertTrue(engine.observeAndPredict(200.0, 10.0, 190.0, 0.0, 0.05, 0.05, false, 0.30, 50.0, false, 0.0, out));
+        assertTrue(out.isOutlier(), "Single isolated GC spike must still be vetoed as outlier");
+
+        // Sustained multi-second TNT chaos delivered as an aggregated window (60+ samples)
+        // must unlock immediately rather than deadlocking for 3 full windows (18-45s at 4-18 FPS).
+        assertTrue(engine.observeWindowAndPredict(137.7, 112.4, 250.0, 0.0, 1.0, 1.0, false, 0.35, 0.0, true, 0.0, out));
+        assertFalse(out.isOutlier(), "Aggregated chaos window with exogenous shift must unlock outlier veto");
+    }
+
+    @Test
     void backwardsClockDoesNotExtendWarmupOrQualifyAPartialWindow() {
         Scenario s = new Scenario();
         s.present(Double.NaN);
@@ -608,7 +640,7 @@ class SuspensionWarmupTest {
             "2, 0, 0, ABSENT, CPU_PRESSURE_SUSPECTED",
             "24, 0, 0, SHADERS_DISABLED, GPU_PRESSURE_SUSPECTED",
             "24, 100, 5, SHADERS_ENABLED, GPU_PRESSURE_SUSPECTED",
-            "NaN, 100, 0, ABSENT, HIGH_ENTITY_COUNT",
+            "NaN, 350, 0, ABSENT, HIGH_ENTITY_COUNT",
             "NaN, 0, 5, ABSENT, HIGH_PARTICLE_ACTIVITY",
             "NaN, 0, 0, SHADERS_ENABLED, SHADERS_WITH_SLOW_FRAMES"
     })

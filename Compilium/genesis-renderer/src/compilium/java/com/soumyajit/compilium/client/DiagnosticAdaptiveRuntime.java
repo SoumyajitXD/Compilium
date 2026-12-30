@@ -1,9 +1,11 @@
 package com.soumyajit.compilium.client;
 
+import com.soumyajit.compilium.caie.AdaptiveAdvisory;
 import com.soumyajit.compilium.caie.AdaptiveController;
 import com.soumyajit.compilium.caie.AdaptiveEngine;
 import com.soumyajit.compilium.caie.AmbientTickAdaptiveAction;
 import com.soumyajit.compilium.caie.BlockEntityDistanceAdaptiveAction;
+import com.soumyajit.compilium.caie.CaieDiagnosticState;
 import com.soumyajit.compilium.caie.CaieOverheadTracker;
 import com.soumyajit.compilium.caie.CaieSafetySupervisor;
 import com.soumyajit.compilium.caie.CloudDistanceAdaptiveAction;
@@ -17,6 +19,9 @@ import com.soumyajit.compilium.caie.RegimeDetector;
 import com.soumyajit.compilium.caie.SectionDistanceAdaptiveAction;
 import com.soumyajit.compilium.caie.TextureAnimationAdaptiveAction;
 import com.soumyajit.compilium.caie.WorkloadClassifier;
+import com.soumyajit.compilium.ml.CamlEngine;
+import com.soumyajit.compilium.ml.CamlLifecycleEvent;
+import com.soumyajit.compilium.ml.CamlPrediction;
 import com.soumyajit.compilium.compatibility.ModCompatibility;
 import com.soumyajit.compilium.compatibility.AdaptiveFeatureRegistry;
 import com.soumyajit.compilium.config.CompiliumConfigService;
@@ -63,6 +68,8 @@ final class DiagnosticAdaptiveRuntime {
     private final RegimeDetector regimeDetector = new RegimeDetector();
     private final CaieOverheadTracker overheadTracker = new CaieOverheadTracker();
     private final CaieSafetySupervisor safetySupervisor = new CaieSafetySupervisor();
+    private final CamlEngine camlEngine;
+    private final CamlPrediction camlPrediction = new CamlPrediction();
     private HardwareCapabilityProfile hardwareProfile;
 
     private static final boolean TRACE = Boolean.getBoolean("compilium.caie.trace");
@@ -71,7 +78,8 @@ final class DiagnosticAdaptiveRuntime {
     private long lastGpuIssue;
     private int gpuCount;
     private double gpuTotal;
-    private String workload = "unknown";
+    private static final String NO_WORKLOAD_TEXT = "Workload collecting baseline";
+    private String workload = NO_WORKLOAD_TEXT;
     private int latestSampleCount;
     private FeaturePipeline.MutableFeatures latestFeatures;
     private RegimeDetector.Status latestRegime = new RegimeDetector.Status(RegimeDetector.Regime.STABLE, false, 0, 0, 0);
@@ -84,7 +92,7 @@ final class DiagnosticAdaptiveRuntime {
     private double sum, x, y, z, yawDeltaAccum, pitchDeltaAccum;
     private float prevYaw, prevPitch;
     private boolean anchored, throttled, diagnosticAllowed, particlePressure, entityPressure, ambientTickPressure;
-    private long particleStart, ambientTickStart;
+    private long particleStart, particleAdmittedStart, ambientTickStart;
     private int entityCount;
     private ModCompatibility.OculusState oculusState = ModCompatibility.OculusState.ABSENT;
 
@@ -96,6 +104,7 @@ final class DiagnosticAdaptiveRuntime {
         float pitch();
         int entityCount();
         long particleAttempts();
+        default long particleAdmitted() { return particleAttempts(); }
         default boolean particleTelemetryAvailable() { return true; }
         int particleBudget();
         long ambientAttempts();
@@ -115,8 +124,9 @@ final class DiagnosticAdaptiveRuntime {
         public float yaw() { return Minecraft.getInstance().player.getYRot(); }
         public float pitch() { return Minecraft.getInstance().player.getXRot(); }
         public int entityCount() { return Minecraft.getInstance().level.getEntityCount(); }
-        public long particleAttempts() { return CosmeticParticleSettings.counts().attempts(); }
-        public boolean particleTelemetryAvailable() { return CosmeticParticleSettings.observing(); }
+        public long particleAttempts() { return CosmeticParticleSettings.totalSpawnAttempts(); }
+        public long particleAdmitted() { return CosmeticParticleSettings.totalAdmittedSpawns(); }
+        public boolean particleTelemetryAvailable() { return true; }
         public int particleBudget() { return CosmeticParticleSettings.budget; }
         public long ambientAttempts() { return AmbientTickBudget.attempts(); }
         public long gpuIssue(long now) { return LwjglGpuTimerTelemetry.issuedAt(); }
@@ -154,6 +164,9 @@ final class DiagnosticAdaptiveRuntime {
         this.controller = new AdaptiveController(actions == null ? minecraftActions() : actions, targetFrameMs, profile);
         this.controller.enableLivePolicy();
         this.controller.setSettlingNanos(WINDOW);
+        this.camlEngine = new CamlEngine(targetFrameMs, 1);
+        // Heuristic classifier outperformed online softmax on axis-aligned rules (1.000 vs 0.714) at ~7x lower latency.
+        this.camlEngine.setUseLearnedClassifier(false);
         this.hardwareProfile = HardwareCapabilityProfile.capture(null, false);
     }
 
@@ -307,6 +320,10 @@ final class DiagnosticAdaptiveRuntime {
     }
 
     void startContext(ModCompatibility.OculusState shaders) {
+        if (oculusState != shaders) {
+            camlEngine.onLifecycleEvent(CamlLifecycleEvent.SHADER_CHANGE);
+            predictor.clearAdvisory();
+        }
         oculusState = shaders;
         hardwareProfile = HardwareCapabilityProfile.capture(null, shaders == ModCompatibility.OculusState.SHADERS_ENABLED);
     }
@@ -339,6 +356,7 @@ final class DiagnosticAdaptiveRuntime {
             start = now;
             gcStart = source.gcCount();
             particleStart = source.particleAttempts();
+            particleAdmittedStart = source.particleAdmitted();
             ambientTickStart = source.ambientAttempts();
             entityCount = source.entityCount();
             anchored = true;
@@ -382,15 +400,18 @@ final class DiagnosticAdaptiveRuntime {
             double heapFraction = source.heapFraction();
 
             long particleAttempts = source.particleAttempts() - particleStart;
+            long particleAdmitted = source.particleAdmitted() - particleAdmittedStart;
             double particleRate = source.particleTelemetryAvailable() && particleAttempts >= 0
                     ? particleAttempts / durationSec : Double.NaN;
+            double admittedParticleRate = source.particleTelemetryAvailable() && particleAdmitted >= 0
+                    ? particleAdmitted / durationSec : Double.NaN;
             double equivalentWindows = (double) elapsed / WINDOW;
             particlePressure = Double.isFinite(particleRate)
                     && particleAttempts >= equivalentWindows * Math.max(80L, 20L * source.particleBudget());
             long ambientAttempts = source.ambientAttempts() - ambientTickStart;
             ambientTickPressure = ambientAttempts >= equivalentWindows * 400;
             entityCount = source.entityCount();
-            entityPressure = entityCount >= 60;
+            entityPressure = entityCount >= 300;
 
             boolean shadersActive = oculusState == ModCompatibility.OculusState.SHADERS_ENABLED;
             hardwareProfile = HardwareCapabilityProfile.capture(null, shadersActive);
@@ -414,11 +435,58 @@ final class DiagnosticAdaptiveRuntime {
             }
             double meanMs = samples == 0 ? Double.NaN : sum / samples;
             this.latestMeanMs = meanMs;
+            predictor.observePressureWindow(meanMs, targetFrameMs);
+            if (CompiliumConfigService.effectiveOrDefaults().camlEnabled()) {
+                double spreadMs = latestFeatures != null ? Math.max(0.0, latestFeatures.p95Ms() - meanMs) : 0.0;
+                double entityNorm = Math.min(1.0, entityCount / 1000.0);
+                double particleNorm = Double.isFinite(particleRate) ? Math.min(1.0, particleRate / 4000.0) : 0.0;
+                double gcProxyMs = gcDelta > 0 ? Math.min(50.0, gcDelta * 5.0) : 0.0;
+                boolean camlOk = camlEngine.observeWindowAndPredict(
+                        meanMs,
+                        latestFeatures != null ? latestFeatures.meanMs() : meanMs,
+                        spreadMs,
+                        0.0,
+                        entityNorm,
+                        particleNorm,
+                        false,
+                        heapFraction,
+                        gcProxyMs,
+                        shadersActive,
+                        0.0,
+                        camlPrediction
+                );
+                if (camlOk && camlPrediction.isValid()) {
+                    double advisoryConfidence = camlPrediction.getConfidence();
+                    if (!camlPrediction.isInWarmup()
+                            && !camlPrediction.isOutlier()
+                            && camlPrediction.getCategory() != com.soumyajit.compilium.ml.WorkloadCategory.UNKNOWN
+                            && camlPrediction.getCategory() != com.soumyajit.compilium.ml.WorkloadCategory.STABLE
+                            && camlPrediction.getCategoryConfidence() >= 0.80) {
+                        advisoryConfidence = Math.max(advisoryConfidence, camlPrediction.getCategoryConfidence() * 0.80);
+                    }
+                    predictor.acceptAdvisory(new AdaptiveAdvisory(
+                            camlPrediction.getPredictedTimeMs(),
+                            camlPrediction.getPredictedPressureRatio(),
+                            advisoryConfidence,
+                            camlPrediction.getCategory().name(),
+                            !camlPrediction.isInWarmup(),
+                            camlPrediction.isOutlier(),
+                            true
+                    ));
+                } else {
+                    predictor.clearAdvisory();
+                }
+            } else {
+                predictor.clearAdvisory();
+            }
             boolean gpuFresh = gpuCount >= samples * .5 && source.gpuFreshSince(start);
             double gpuMs = gpuFresh ? gpuTotal / gpuCount : Double.NaN;
             evidenceAt = now;
-            workload = "Entities " + entityCount + " | ambient attempts/s "
-                    + (Double.isFinite(particleRate) ? Long.toString(Math.round(particleRate)) : "N/A")
+            workload = "Entities " + entityCount + " | particles/s "
+                    + (Double.isFinite(admittedParticleRate) ? Long.toString(Math.round(admittedParticleRate)) : "N/A")
+                    + (Double.isFinite(particleRate) && particleAttempts > particleAdmitted
+                        ? " (att " + Long.toString(Math.round(particleRate)) + ")"
+                        : "")
                     + " | shader " + shadersActive + " | GL samples " + gpuCount + "/" + samples;
             classification = WorkloadClassifier.classify(new WorkloadClassifier.RichSignals(
                     latestFeatures.sufficient(),
@@ -440,10 +508,10 @@ final class DiagnosticAdaptiveRuntime {
             controller.setBottleneck(classification.kind());
 
             String bucket = buildContextBucket(particlePressure, entityPressure, shadersActive);
-            boolean gcContaminated = gcStart < 0 || gcEnd < 0 || gcStart != gcEnd;
             double p95Ms = latestFeatures != null ? latestFeatures.p95Ms() : meanMs;
             double p99Ms = latestFeatures != null ? latestFeatures.p99Ms() : p95Ms;
             double stutterRate = latestFeatures != null ? latestFeatures.stutterRate() : 0.0;
+            boolean gcContaminated = isWindowGcContaminated(gcStart, gcEnd, stutterRate, heapFraction);
 
             String prevActive = controller.activeActionId();
             long ctrlStart = clock.getAsLong();
@@ -465,7 +533,7 @@ final class DiagnosticAdaptiveRuntime {
                         now,
                         motion.usableForObservation() ? motion.confidenceWeight() : 0.0,
                         gcContaminated,
-                        latestRegime.shiftDetected(),
+                        false,
                         false,
                         p95Ms,
                         p99Ms,
@@ -507,6 +575,27 @@ final class DiagnosticAdaptiveRuntime {
         }
     }
 
+    /**
+     * Treat a window as GC-contaminated only when GC telemetry is unavailable, multiple collections
+     * fired in a single window, or a collection coincided with elevated stutter/heap pressure.
+     * Single minor GCs during healthy play must not permanently deadlock observation.
+     */
+    static boolean isWindowGcContaminated(long gcStart, long gcEnd, double stutterRate, double heapFraction) {
+        if (gcStart < 0 || gcEnd < 0 || gcEnd < gcStart) {
+            return true;
+        }
+        long delta = gcEnd - gcStart;
+        if (delta == 0) {
+            return false;
+        }
+        if (delta >= 2) {
+            return true;
+        }
+        boolean highStutter = Double.isFinite(stutterRate) && stutterRate >= 0.05;
+        boolean highHeap = Double.isFinite(heapFraction) && heapFraction >= 0.88;
+        return highStutter || highHeap;
+    }
+
     private static String buildContextBucket(boolean particleHigh, boolean entityHigh, boolean shaders) {
         return CONTEXT_BUCKETS[(particleHigh ? 4 : 0) | (entityHigh ? 2 : 0) | (shaders ? 1 : 0)];
     }
@@ -530,7 +619,17 @@ final class DiagnosticAdaptiveRuntime {
     }
 
     void invalidate(long now, String reason, boolean freshContext) {
-        if ("renderer reload".equals(reason)) controller.restore(portableLearning(controller.snapshot()));
+        if ("renderer reload".equals(reason)) {
+            controller.restore(portableLearning(controller.snapshot()));
+            camlEngine.onLifecycleEvent(CamlLifecycleEvent.RESOURCE_RELOAD);
+        } else if ("shader pipeline changed".equals(reason)) {
+            camlEngine.onLifecycleEvent(CamlLifecycleEvent.SHADER_CHANGE);
+        } else if ("context ended".equals(reason) || "runtime shutdown".equals(reason)) {
+            camlEngine.onLifecycleEvent(CamlLifecycleEvent.WORLD_EXIT);
+        } else if (freshContext) {
+            camlEngine.onLifecycleEvent(CamlLifecycleEvent.RESET);
+        }
+        predictor.clearAdvisory();
         generation = ++generationSequence;
         if (freshContext) {
             controller.restartObservation(now, reason);
@@ -551,7 +650,8 @@ final class DiagnosticAdaptiveRuntime {
         entityPressure = false;
         ambientTickPressure = false;
         sequence = 0;
-        workload = "unknown";
+        predictor.clearAdvisory();
+        workload = NO_WORKLOAD_TEXT;
         latestSampleCount = 0;
         latestFeatures = null;
         latestRegime = new RegimeDetector.Status(RegimeDetector.Regime.STABLE, false, 0, 0, 0);
@@ -575,18 +675,17 @@ final class DiagnosticAdaptiveRuntime {
 
     String hudDetails() {
         var kind = classification.kind();
-        boolean timing = kind == WorkloadClassifier.Kind.GPU_PRESSURE_SUSPECTED;
         String evidenceAge = latestSampleCount == 0 ? "N/A"
                 : Math.max(0L, (clock.getAsLong() - evidenceAt) / 1_000_000_000L) + "s";
-        return "Primary " + (timing ? kind : "UNKNOWN") + " | evidence " + kind
-                + " " + Math.round(classification.confidence() * 100) + "%"
-                + "\n" + workload + " | " + latestRegime.regime() + " | age " + evidenceAge
-                + "\n" + classification.explanation()
-                + "\nPhase " + controllerStateName() + " | windows " + controller.progress()
-                + " | frames " + samples + " | gen " + generation
+        String framesDisplay = samples + "/" + AdaptiveController.MIN_WINDOW_SAMPLES;
+        return "Signal " + kind + " " + Math.round(classification.confidence() * 100) + "%"
+                + " | " + latestRegime.regime() + " | age " + evidenceAge
+                + "\n" + workload
+                + "\nWindows " + controller.progress() + " | frames " + framesDisplay + " | gen " + generation
+                + " | obs " + observationStatus
                 + "\nActive " + activeActionIds() + " | last " + controller.lastAction()
-                + "\nObservation " + observationStatus + " | last decision " + controller.lastDecisionExplanation()
-                + "\nRollbacks " + controller.rollbackCount() + " | rejected actions " + controller.rejectedCount()
+                + " | last decision " + controller.lastDecisionExplanation()
+                + "\nRollbacks " + controller.rollbackCount() + " | rejected " + controller.rejectedCount()
                 + " | last reversal " + controller.lastRollbackReason();
     }
 
@@ -606,7 +705,15 @@ final class DiagnosticAdaptiveRuntime {
     int latestSampleCount() { return latestSampleCount; }
     Map<String, AdaptiveController.Estimate> snapshot() { return controller.snapshot(); }
     void restore(Map<String, AdaptiveController.Estimate> values) { controller.restore(values); }
-    void resetLearning() { controller.resetLearning(); safetySupervisor.reset(); }
+    void resetLearning() {
+        controller.resetLearning();
+        safetySupervisor.reset();
+        camlEngine.onLifecycleEvent(CamlLifecycleEvent.RESET);
+        predictor.clearAdvisory();
+        predictor.resetPressureState();
+    }
+    CaieDiagnosticState diagnosticState() { return predictor.diagnosticState(); }
+    CamlEngine camlEngine() { return camlEngine; }
     double qualityBudgetUsed() { return controller.activeQualityBudgetUsed(); }
     double maxQualityBudget() { return profile.maxQualityBudget(); }
     boolean safetyTripped() { return safetySupervisor.isTripped(); }

@@ -3,6 +3,7 @@ package com.soumyajit.compilium.client;
 import com.soumyajit.compilium.config.CompiliumConfig;
 import com.soumyajit.compilium.config.CompiliumConfigService;
 import com.soumyajit.compilium.config.CompiliumConfigSnapshot;
+import java.util.concurrent.atomic.AtomicLong;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
 
@@ -21,8 +22,12 @@ public final class CosmeticParticleSettings {
     public static volatile boolean portalParticlesEnabled = true;
     public static volatile int particleDistanceCap = 0;
     private static volatile int temporaryBudget = -1;
-    private static volatile long version;
-    private static long attempts, admitted, rejected;
+    private static final AtomicLong version = new AtomicLong();
+    private static final AtomicLong attempts = new AtomicLong();
+    private static final AtomicLong admitted = new AtomicLong();
+    private static final AtomicLong rejected = new AtomicLong();
+    private static final AtomicLong totalSpawnAttempts = new AtomicLong();
+    private static final AtomicLong totalAdmittedSpawns = new AtomicLong();
     private CosmeticParticleSettings() { }
     public static void onConfigEvent(ModConfigEvent event) {
         if (event.getConfig().getType() != ModConfig.Type.CLIENT || event.getConfig().getSpec() != CompiliumConfig.SPEC) return;
@@ -48,7 +53,7 @@ public final class CosmeticParticleSettings {
         portalParticlesEnabled = snap.portalParticlesEnabled();
         particleDistanceCap = snap.particleDistanceCap();
         if (budget != nextBudget || enabled != nextEnabled || adaptiveAuthorized != nextAdaptive || minimumBudget != nextMinimum) {
-            version++; temporaryBudget = -1;
+            version.incrementAndGet(); temporaryBudget = -1;
         }
         budget = nextBudget; enabled = nextEnabled; adaptiveAuthorized = nextAdaptive; minimumBudget = nextMinimum;
     }
@@ -57,9 +62,26 @@ public final class CosmeticParticleSettings {
     public static int effectiveBudget() { return temporaryBudget >= 0 ? temporaryBudget : budget; }
     public static void setTemporaryBudget(int value) { temporaryBudget = Math.max(0, value); }
     public static void clearTemporaryBudget() { temporaryBudget = -1; }
-    public static long version() { return version; }
-    public static void record(boolean suppressed) { attempts++; if (suppressed) rejected++; else admitted++; }
+    public static long version() { return version.get(); }
+    public static void record(boolean suppressed) {
+        attempts.incrementAndGet();
+        if (suppressed) rejected.incrementAndGet();
+        else admitted.incrementAndGet();
+    }
+    /** Zero-allocation counter of all client particle spawn attempts (ambient and non-ambient). */
+    public static void recordTotalSpawn() { totalSpawnAttempts.incrementAndGet(); }
+    /** Zero-allocation counter of all client particles admitted past category, distance, and budget filters. */
+    public static void recordTotalAdmitted() { totalAdmittedSpawns.incrementAndGet(); }
+    public static long totalSpawnAttempts() { return totalSpawnAttempts.get(); }
+    public static long totalAdmittedSpawns() { return totalAdmittedSpawns.get(); }
+    public static void resetCounts() {
+        attempts.set(0L);
+        admitted.set(0L);
+        rejected.set(0L);
+        totalSpawnAttempts.set(0L);
+        totalAdmittedSpawns.set(0L);
+    }
     public record Counts(long attempts, long admitted, long rejected) { }
-    public static Counts counts() { return new Counts(attempts, admitted, rejected); }
+    public static Counts counts() { return new Counts(attempts.get(), admitted.get(), rejected.get()); }
 }
 

@@ -33,7 +33,7 @@ public final class CaieSafetySupervisor {
     private boolean oscillation;
 
     public boolean recoverOscillation(long now, boolean cleanAndReversed) {
-        if (!tripped || !oscillation || !cleanAndReversed || now - oscillationAt < 60_000_000_000L)
+        if (!tripped || !oscillation || !cleanAndReversed || now < oscillationAt || now - oscillationAt < 60_000_000_000L)
             return false;
         reset();
         return true;
@@ -123,7 +123,7 @@ public final class CaieSafetySupervisor {
         if (tickMicros > maxOverheadMicros) {
             consecutiveOverheadTicks++;
             if (consecutiveOverheadTicks >= sustainedOverheadTicks) {
-                trip("excessive CAIE overhead (> 500 us/tick sustained)");
+                trip("excessive CAIE overhead (> " + (int) Math.round(maxOverheadMicros) + " us/tick sustained)");
             }
         } else {
             consecutiveOverheadTicks = 0;

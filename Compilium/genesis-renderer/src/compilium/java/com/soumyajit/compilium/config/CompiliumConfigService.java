@@ -194,11 +194,45 @@ public final class CompiliumConfigService {
             );
         }
 
-        // Existing authoritative file present: read or attempt explicit backup recovery.
+        // Existing authoritative file present: read, migrate older schema if needed, or recover cleanly.
         CompiliumConfigSnapshot loaded;
         try {
             ConfigTransactions.Snapshot raw = fileStore.read();
-            loaded = CompiliumConfigSnapshot.fromTransactionSnapshot(raw, 0L);
+            if (raw.schema() >= 0 && raw.schema() < CompiliumConfigSchema.CURRENT_SCHEMA_VERSION) {
+                Map<String, Object> asObjects = new LinkedHashMap<>(raw.values());
+                ConfigMigration.MigrationResult result = ConfigMigration.migrate(asObjects, raw.schema());
+                Map<String, Object> known = new LinkedHashMap<>();
+                Map<String, String> unknown = new LinkedHashMap<>();
+                for (Map.Entry<String, Object> e : result.migratedConfig().entrySet()) {
+                    if (CompiliumConfigSchema.isKnownKey(e.getKey())) {
+                        try {
+                            known.put(e.getKey(), coerceMigratedValue(e.getKey(), e.getValue()));
+                        } catch (RuntimeException invalid) {
+                            // Keep schema default for invalid legacy field.
+                        }
+                    } else if (e.getValue() != null) {
+                        unknown.put(e.getKey(), String.valueOf(e.getValue()));
+                    }
+                }
+                Map<String, Object> merged = new LinkedHashMap<>(CompiliumConfigSchema.defaultsMap());
+                merged.putAll(known);
+                merged.put(ConfigMigration.VERSION_KEY, CompiliumConfigSchema.CURRENT_SCHEMA_VERSION);
+                loaded = CompiliumConfigSnapshot.validated(
+                        CompiliumConfigSchema.CURRENT_SCHEMA_VERSION,
+                        0L,
+                        merged,
+                        unknown
+                );
+                fileStore.write(loaded.toTransactionSnapshot());
+                migrated = true;
+                migrationSummary = "Migrated settings.dat v" + result.fromVersion() + " -> v" + result.toVersion()
+                        + " (keys=" + result.migratedKeys().size() + ", defaults=" + result.initializedDefaults().size() + ")";
+                if (!result.migratedKeys().isEmpty()) {
+                    migrationSummary += "; normalized: " + String.join(", ", result.migratedKeys());
+                }
+            } else {
+                loaded = CompiliumConfigSnapshot.fromTransactionSnapshot(raw, 0L);
+            }
         } catch (Exception readFailure) {
             corrupt = true;
             Path backupPath = settingsPath.resolveSibling(settingsPath.getFileName() + ".bak");
@@ -216,14 +250,21 @@ public final class CompiliumConfigService {
                     throw new IOException("Configuration and backup are both corrupted: " + readFailure.getMessage(), backupFailure);
                 }
             } else {
-                throw new IOException("Configuration corrupted and no backup available: " + readFailure.getMessage(), readFailure);
+                try {
+                    ConfigBackup.preserve(settingsPath);
+                    Files.deleteIfExists(settingsPath);
+                } catch (IOException ignored) { }
+                loaded = CompiliumConfigSnapshot.defaults();
+                fileStore.write(loaded.toTransactionSnapshot());
+                recovered = true;
+                errorMessage = "Configuration corrupted and no backup available (" + readFailure.getMessage() + "); recovered to safe defaults.";
             }
         }
 
         return new CompiliumConfigService(
                 fileStore,
                 loaded,
-                new StartupReport(false, recovered, corrupt, migrationSummary, errorMessage)
+                new StartupReport(migrated, recovered, corrupt, migrationSummary, errorMessage)
         );
     }
 

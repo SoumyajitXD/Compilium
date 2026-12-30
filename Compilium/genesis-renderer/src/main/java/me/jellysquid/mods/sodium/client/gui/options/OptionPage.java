@@ -42,7 +42,7 @@ public class OptionPage {
             SodiumClientMod.logger().debug("Guessed ID for legacy OptionPage '{}': {}", name.getString(), id);
             return id;
         } else {
-            SodiumClientMod.logger().warn("Id must be specified in OptionPage '{}'", name.getString());
+            SodiumClientMod.logger().debug("No explicit ID specified in OptionPage '{}'; using default ID", name.getString());
             return DEFAULT_ID;
         }
     }

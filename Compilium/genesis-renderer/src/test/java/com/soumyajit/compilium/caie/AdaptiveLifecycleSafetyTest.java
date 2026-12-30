@@ -321,9 +321,9 @@ final class AdaptiveLifecycleSafetyTest {
         );
         ConfigMigration.MigrationResult result = ConfigMigration.migrate(v0);
         assertEquals(0, result.fromVersion());
-        assertEquals(2, result.toVersion());
+        assertEquals(ConfigMigration.CURRENT_VERSION, result.toVersion());
         assertTrue(result.changed());
-        assertEquals(2, result.migratedConfig().get(ConfigMigration.VERSION_KEY));
+        assertEquals(ConfigMigration.CURRENT_VERSION, result.migratedConfig().get(ConfigMigration.VERSION_KEY));
         assertEquals(true, result.migratedConfig().get("general.developmentDiagnostics"));
         assertEquals(true, result.migratedConfig().get("general.overlay"));
         assertEquals(true, result.migratedConfig().get("adaptive.enabled"));

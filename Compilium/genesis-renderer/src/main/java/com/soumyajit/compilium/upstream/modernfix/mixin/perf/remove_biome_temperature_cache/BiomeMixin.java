@@ -1,0 +1,29 @@
+/*
+ * Derived from ModernFix 5.28 by embeddedt (Copyright (c) 2022).
+ * SPDX-License-Identifier: LGPL-3.0-or-later
+ * Modified for Compilium 1.1.0-dev.2: package relocation and unified mixin gating.
+ */
+package com.soumyajit.compilium.upstream.modernfix.mixin.perf.remove_biome_temperature_cache;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.biome.Biome;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Shadow;
+
+/* Idea from Lithium for 1.19.3 */
+@Mixin(Biome.class)
+public abstract class BiomeMixin {
+    @Shadow protected abstract float getHeightAdjustedTemperature(BlockPos pos);
+
+    /**
+     * @author 2No2Name
+     * @reason Remove caching, it's not effective
+     * @param pos
+     * @return
+     */
+    @Overwrite
+    private float getTemperature(BlockPos pos) {
+        return this.getHeightAdjustedTemperature(pos);
+    }
+}

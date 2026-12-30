@@ -103,6 +103,7 @@ public final class AdaptiveController {
 
     public enum State { OBSERVING, APPLIED, RETAINED, COOLDOWN, DEGRADED }
     private static final int MAX_ESTIMATES = 128;
+    private static final int MAX_CONTAMINATED_TRIAL_WINDOWS = 3;
     private static final int REGRESSION_CONSECUTIVE_LIMIT = 2;
     private static final int RECOVERY_CONSECUTIVE_LIMIT = 4;
     private static final double RECOVERY_HYSTERESIS_RATIO = 0.85;
@@ -165,6 +166,7 @@ public final class AdaptiveController {
     private long previousEnd = Long.MIN_VALUE;
     private int consecutiveRegressions;
     private int consecutiveUnderTarget;
+    private int contaminatedTrialWindows;
     private long validObservations;
     private long rejectedObservations;
     private long settlingWindowsSkipped;
@@ -267,7 +269,23 @@ public final class AdaptiveController {
         if (!isWindowComparable(w, now)) {
             rejectedObservations++;
             if (state == State.APPLIED) {
-                rollbackTrial(now, "measurement contaminated");
+                boolean retryableContamination = livePolicy
+                        && context != null && context.equals(w.context())
+                        && w.startNanos() >= changedAt && w.endNanos() <= now
+                        && (previousEnd == Long.MIN_VALUE || w.startNanos() >= previousEnd)
+                        && (w.gc() || w.moving() || w.samples() < MIN_WINDOW_SAMPLES);
+                if (retryableContamination) {
+                    contaminatedTrialWindows++;
+                    if (contaminatedTrialWindows <= MAX_CONTAMINATED_TRIAL_WINDOWS) {
+                        previousEnd = Math.max(previousEnd, Math.min(w.endNanos(), now));
+                        setExplanation("retrying contaminated window (" + contaminatedTrialWindows
+                                + "/" + MAX_CONTAMINATED_TRIAL_WINDOWS + ") " + (action != null ? action.id() : "trial"));
+                    } else {
+                        rollbackTrial(now, "measurement stayed contaminated (not rejected)", false);
+                    }
+                } else {
+                    rollbackTrial(now, "measurement contaminated");
+                }
             } else {
                 clearWindow();
             }
@@ -512,6 +530,7 @@ public final class AdaptiveController {
             changedAt = now;
             consecutiveRegressions = 0;
             consecutiveUnderTarget = 0;
+            contaminatedTrialWindows = 0;
             setExplanation((settlingNanos > 0 ? "settling " : "evaluating action ") + candidate.id());
         } else {
             action = null;
@@ -580,6 +599,7 @@ public final class AdaptiveController {
             changedAt = now;
             consecutiveRegressions = 0;
             consecutiveUnderTarget = 0;
+            contaminatedTrialWindows = 0;
             setExplanation("action retained after comparable windows");
         } else {
             int failures = actionRollbackCounts.merge(action.id(), 1, Integer::sum);
@@ -684,6 +704,10 @@ public final class AdaptiveController {
     }
 
     private void rollbackTrial(long now, String why) {
+        rollbackTrial(now, why, true);
+    }
+
+    private void rollbackTrial(long now, String why, boolean penalize) {
         String id = action != null ? action.id() : arbiter.trialActionId();
         try {
             if (arbiter.isTrialInProgress()) arbiter.rollbackTrial();
@@ -692,10 +716,11 @@ public final class AdaptiveController {
             enterDegraded("rollback failed; retry recovery");
             return;
         }
-        reject(action, now);
+        if (penalize) reject(action, now);
         rollbacks++;
         if (id != null) actionAppliedAtNanos.remove(id);
         action = null;
+        contaminatedTrialWindows = 0;
         state = arbiter.hasActiveActions() ? State.RETAINED : State.COOLDOWN;
         changedAt = now;
         if (!arbiter.hasActiveActions()) clearWindow();
@@ -719,6 +744,7 @@ public final class AdaptiveController {
         changedAt = now;
         consecutiveRegressions = 0;
         consecutiveUnderTarget = 0;
+        contaminatedTrialWindows = 0;
         clearWindow();
         lastRollbackReason = why;
         setExplanation(why);
@@ -900,6 +926,7 @@ public final class AdaptiveController {
         baselineFeatures = null;
         resetAccumulator();
         previousEnd = Long.MIN_VALUE;
+        contaminatedTrialWindows = 0;
     }
 
     public void setSettlingNanos(long settlingNanos) {

@@ -35,7 +35,7 @@ public final class CompiliumMixinPlugin implements IMixinConfigPlugin {
         modernFixLoaded = mods.getModFileById("modernfix") != null;
         ferriteCoreLoaded = mods.getModFileById("ferritecore") != null;
         entityCullingLoaded = mods.getModFileById("entityculling") != null;
-        emfLoaded = mods.getModFileById("entity_model_features") != null;
+        emfLoaded = mods.getModFileById("entity_model_features") != null || mods.getModFileById("emf") != null;
         boolean conflictingExtras = mods.getModFileById("sodiumextras") != null
                 || mods.getModFileById("embeddium_extra") != null
                 || mods.getModFileById("rubidium_extra") != null

@@ -6,7 +6,8 @@ vec4 _linearFog(vec4 fragColor, float fragDistance, vec4 fogColor, float fogStar
     if (fragDistance <= fogStart) {
         return fragColor;
     }
-    float factor = fragDistance < fogEnd ? smoothstep(fogStart, fogEnd, fragDistance) : 1.0; // alpha value of fog is used as a weight
+    // Guard against fogEnd <= fogStart to avoid GLSL smoothstep() undefined behavior on Intel drivers.
+    float factor = (fragDistance < fogEnd && fogEnd > fogStart) ? smoothstep(fogStart, fogEnd, fragDistance) : 1.0; // alpha value of fog is used as a weight
     vec3 blended = mix(fragColor.rgb, fogColor.rgb, factor * fogColor.a);
 
     return vec4(blended, fragColor.a); // alpha value of fragment cannot be modified

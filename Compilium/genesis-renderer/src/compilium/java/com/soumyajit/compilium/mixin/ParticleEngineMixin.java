@@ -32,6 +32,7 @@ public abstract class ParticleEngineMixin {
     private void compilium$limitAmbient(ParticleOptions options, double x, double y, double z,
                                         double vx, double vy, double vz, CallbackInfoReturnable<Particle> cir) {
         ParticleType<?> type = options.getType();
+        CosmeticParticleSettings.recordTotalSpawn();
         if (!CosmeticParticleSettings.weatherParticlesEnabled
                 && (type == ParticleTypes.RAIN || type == ParticleTypes.DRIPPING_WATER
                     || type == ParticleTypes.SPLASH || type == ParticleTypes.SNOWFLAKE)) {
@@ -80,15 +81,25 @@ public abstract class ParticleEngineMixin {
         boolean ambient = type == ParticleTypes.ASH || type == ParticleTypes.WHITE_ASH
                 || type == ParticleTypes.CRIMSON_SPORE || type == ParticleTypes.WARPED_SPORE
                 || type == ParticleTypes.SPORE_BLOSSOM_AIR || type == ParticleTypes.CHERRY_LEAVES;
-        if (!ambient) return;
+        if (!ambient) {
+            CosmeticParticleSettings.recordTotalAdmitted();
+            return;
+        }
         if (!CosmeticParticleSettings.ambientParticlesEnabled) {
             cir.setReturnValue(null);
             return;
         }
-        if (!CosmeticParticleSettings.observing()) return;
+        if (!CosmeticParticleSettings.observing()) {
+            CosmeticParticleSettings.recordTotalAdmitted();
+            return;
+        }
         boolean suppressed = compilium$budget.shouldSuppress(CosmeticParticleSettings.limiting(), true, CosmeticParticleSettings.effectiveBudget());
         CosmeticParticleSettings.record(suppressed);
-        if (suppressed) cir.setReturnValue(null);
+        if (suppressed) {
+            cir.setReturnValue(null);
+        } else {
+            CosmeticParticleSettings.recordTotalAdmitted();
+        }
     }
 }
 

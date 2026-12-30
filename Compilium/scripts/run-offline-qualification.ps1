@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $false)]
-    [string]$Java17Home = $env:JAVA_HOME,
+    [string]$Java17Home = "C:\Program Files\Eclipse Adoptium\jdk-17.0.17.10-hotspot",
     [Parameter(Mandatory = $false)]
     [string]$OutputDir = (Join-Path $PSScriptRoot "..\..\outputs-qualification")
 )
@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $GenesisDir = Join-Path $RepoRoot "genesis-renderer"
 
-if (-not [string]::IsNullOrWhiteSpace($Java17Home) -and (Test-Path -LiteralPath $Java17Home)) {
+if (Test-Path -LiteralPath $Java17Home) {
     $env:JAVA_HOME = $Java17Home
     $env:PATH = "$Java17Home\bin;$env:PATH"
 }

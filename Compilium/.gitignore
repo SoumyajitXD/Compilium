@@ -22,6 +22,15 @@ genesis-renderer/buildSrc/build/
 genesis-renderer/buildSrc/.gradle/
 neutral-benchmark-recorder/build/
 neutral-benchmark-recorder/.gradle/
+neutral-benchmark-recorder/logs/
+neutral-benchmark-recorder/neutral-benchmark-results/
+genesis-renderer/logs/
+dist/
+.pytest_cache/
+.vscode/
+CompatibleMods/
+EmbeddiumSourceCode/
+ToBeMerged/
 
 # Restricted Mojang mappings (retrieved into build/ at build time)
 **/embeddium_mappings_*.txt

@@ -141,6 +141,14 @@ public final class CaieStatusResolver {
                 String.format(Locale.ROOT, "CAIE: OBSERVING | %s", actionText));
     }
 
+    /**
+     * Resolves the authoritative status identically to {@link #resolve(Context)}, while allowing
+     * callers to bundle an optional {@link CaieDiagnosticState} without altering existing badges.
+     */
+    public static Resolution resolveWithDiagnostics(Context ctx, CaieDiagnosticState diagnostics) {
+        return resolve(ctx);
+    }
+
     private static String sanitize(String raw, String fallback) {
         if (raw == null || raw.isBlank()) return fallback;
         String trimmed = raw.trim();

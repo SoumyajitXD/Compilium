@@ -1,0 +1,44 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "com.soumyajit.compilium.upstream.modernfix.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "com.soumyajit.compilium.mixin.UpstreamMixinPlugin",
+  "refmap": "embeddium-refmap.json",
+  "mixins": [
+    "perf.tag_id_caching.TagEntryMixin",
+    "perf.tag_id_caching.TagOrElementLocationMixin",
+    "perf.forge_registry_lambda.RegistryObjectMixin",
+    "perf.mojang_registry_size.MappedRegistryMixin",
+    "perf.mojang_registry_size.NamespacedWrapperMixin",
+    "bugfix.registry_ops_cme.RegistryOpsMemoizedMixin",
+    "perf.fast_registry_validation.ForgeRegistryMixin",
+    "perf.fast_forge_dummies.NamespacedHolderHelperMixin",
+    "perf.remove_biome_temperature_cache.BiomeMixin",
+    "perf.model_optimizations.BooleanPropertyMixin",
+    "perf.model_optimizations.PropertyMixin",
+    "perf.deduplicate_wall_shapes.WallBlockMixin",
+    "perf.compact_bit_storage.PalettedContainerMixin",
+    "perf.cache_blockstate_cache_arrays.AbstractBlockStateCacheMixin",
+    "perf.fix_loop_spin_waiting.MinecraftServerMixin",
+    "perf.potential_spawns_alloc.PotentialSpawnsMixin",
+    "perf.potential_spawns_alloc.ForgeEventFactoryMixin",
+    "perf.skip_enclosed_water_ticks.LevelChunkMixin",
+    "perf.attribute_supplier_dedup.AttributeSupplierMixin",
+    "bugfix.concurrency.MappedRegistryMixin",
+    "bugfix.concurrency.NamespacedWrapperMixin"
+  ],
+  "client": [
+    "perf.cache_profile_texture_url.SkinManagerMixin",
+    "perf.model_optimizations.MultiVariantMixin",
+    "perf.model_optimizations.SelectorMixin",
+    "perf.model_optimizations.TransformationMatrixMixin",
+    "perf.compact_entity_models.CubeDefinitionMixin",
+    "bugfix.model_data_manager_cme.ModelDataManagerMixin",
+    "bugfix.ender_dragon_leak.DragonModelAccessor",
+    "bugfix.ender_dragon_leak.EnderDragonRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -39,3 +39,9 @@ This document records all modifications made to the upstream **Embeddium** (`dee
 
 - `genesis-renderer/build.gradle.kts` — Added `src/compilium/java` to `main` sourceSet, applied `compilium-tests.gradle`, included `compilium.mixins.json`, guarded `local_maven` publishing repo, and packaged `COMPILIUM-LICENSE` and `COMPILIUM-THIRD-PARTY-NOTICES.md` into the output JAR.
 - `genesis-renderer/buildSrc/.../DownloadOfficialMappingsTask.java` & `RemapperPlugin.java` — Removed bundled mappings lookup; downloads official Mojang `client_mappings` into `build/` with SHA-1 and pinned SHA-256 verification.
+
+## V1.0.3-dev.1 upstream modifications
+
+- `genesis-renderer/src/main/java/org/embeddedt/embeddium/gui/EmbeddiumVideoOptionsScreen.java`: use the 80 × 80 runtime PNG derivative of the approved Compilium artwork. Preserve existing GUI bounds and resource identity.
+- `genesis-renderer/src/main/java/me/jellysquid/mods/sodium/mixin/SodiumMixinPlugin.java`: identify Compilium's integrated Embeddium renderer in the startup configuration diagnostic, preserving upstream compatibility logic.
+- `genesis-renderer/src/main/resources/assets/compilium/textures/gui/logo.png`: replace obsolete Compilium artwork with the approved static derivative. Original approved JPEG remains included.

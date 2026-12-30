@@ -49,6 +49,9 @@ public final class CompiliumConfig {
             .define("optimization.entityNameTagNoAlloc", true);
 
     // Adaptive Controller & Permissions
+    public static final ForgeConfigSpec.BooleanValue CAML_ENABLED = BUILDER
+            .comment("Master toggle for Compilium Adaptive Machine Learning (CAML) client prediction.")
+            .define("adaptive.camlEnabled", true);
     public static final ForgeConfigSpec.BooleanValue ADAPTIVE_ENABLED = BUILDER
             .comment("Experimental adaptive controller. Requires frame diagnostics and explicit action permissions.")
             .define("adaptive.enabled", false);

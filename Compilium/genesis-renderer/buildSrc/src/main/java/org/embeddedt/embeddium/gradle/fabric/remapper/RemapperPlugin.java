@@ -69,27 +69,28 @@ public class RemapperPlugin implements Plugin<Project> {
         // Make sure the build directory exists
         project.getLayout().getBuildDirectory().get().getAsFile().mkdirs();
 
-        // Always store official mappings in the Gradle user-home dependency cache (survives clean, never tracked in Git) and verify integrity.
-        var mappingsFile = new java.io.File(
-                project.getGradle().getGradleUserHomeDir(),
-                "caches/embeddium-mappings/embeddium_mappings_" + minecraftVersion + ".txt"
-        );
+        // Official mappings are acquired locally and are not distributed with the source.
+        var inputCache = project.file(".gradle/compilium-inputs");
+        if (!inputCache.isDirectory() && !inputCache.mkdirs()) {
+            throw new IllegalStateException("Cannot create official mappings cache: " + inputCache);
+        }
+        var mappingsFile = new java.io.File(inputCache, "embeddium_mappings_" + minecraftVersion + ".txt");
 
-        if (!mappingsFile.exists()) {
+        if(!mappingsFile.exists()) {
             if (project.getGradle().getStartParameter().isOffline()) {
                 throw new IllegalStateException("Offline build requires cached official mappings: " + mappingsFile);
             }
             try {
                 DownloadOfficialMappingsTask.run(minecraftVersion, mappingsFile);
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to download and verify official mappings", e);
+            } catch(IOException e) {
+                throw new RuntimeException("Failed to download mappings", e);
             }
-        } else {
-            try {
-                DownloadOfficialMappingsTask.verifyExistingFile(minecraftVersion, mappingsFile);
-            } catch (IOException e) {
-                throw new IllegalStateException("Cached official mappings failed integrity verification: " + mappingsFile, e);
-            }
+        }
+
+        try {
+            DownloadOfficialMappingsTask.verify(minecraftVersion, mappingsFile);
+        } catch (IOException e) {
+            throw new RuntimeException("Official mappings verification failed", e);
         }
 
         createRemapConfig(project, "fabricCompileOnly", project.getConfigurations().getByName("compileOnly"));

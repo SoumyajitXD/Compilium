@@ -45,7 +45,7 @@ public final class EmbeddiumIntegration {
             Compilium.LOGGER.warn("Embeddium RenderSectionDistanceFilterEvent unavailable: {}", t.toString());
         }
         Compilium.LOGGER.info(
-                "Embeddium API integration initialized (cloudApi={}, sectionDistanceFilterApi={}, blockEntityFilterApi=false).",
+                "Embeddium API integration initialized (cloudApi={}, sectionDistanceFilterApi={}, blockEntityFilterApi=false [enforced via Compilium BlockEntityRendererDistanceMixin fallback]).",
                 cloudApiAvailable, sectionFilterApiAvailable
         );
     }

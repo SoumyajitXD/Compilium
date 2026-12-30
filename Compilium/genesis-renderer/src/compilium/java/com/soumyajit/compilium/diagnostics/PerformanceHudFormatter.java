@@ -1,5 +1,6 @@
 package com.soumyajit.compilium.diagnostics;
 
+import com.soumyajit.compilium.caie.CaieDiagnosticState;
 import com.soumyajit.compilium.config.CompiliumConfigSnapshot;
 import com.soumyajit.compilium.extras.DisplayOptions.HudDisplayMetrics;
 
@@ -69,6 +70,21 @@ public final class PerformanceHudFormatter {
             String gpuStatusLine,
             String bottleneckLine,
             String captureLine
+    ) {
+        return format(snap, summary, currentFps, adaptiveStatusLine, optimizationSummaryLine,
+                gpuStatusLine, bottleneckLine, captureLine, null);
+    }
+
+    public static FormattedHud format(
+            CompiliumConfigSnapshot snap,
+            FrameTimeStatistics.Summary summary,
+            double currentFps,
+            String adaptiveStatusLine,
+            String optimizationSummaryLine,
+            String gpuStatusLine,
+            String bottleneckLine,
+            String captureLine,
+            CaieDiagnosticState diagnosticState
     ) {
         PerformanceHudConfig.Mode mode = PerformanceHudConfig.Mode.parse(snap.hudMode());
         int fallbackRgb = PerformanceHudConfig.parseRgb(snap.hudTextColor(), 0xFFFFFF);
@@ -161,6 +177,9 @@ public final class PerformanceHudFormatter {
 
                 if (snap.hudShowAdaptiveStatus() && adaptiveStatusLine != null && !adaptiveStatusLine.isEmpty() && count < MAX_LINES) {
                     lines[count++] = adaptiveStatusLine;
+                }
+                if (snap.hudShowAdaptiveStatus() && diagnosticState != null && diagnosticState.hasDiagnosticDetail() && count < MAX_LINES) {
+                    lines[count++] = diagnosticState.formatCompactHudLine();
                 }
                 if (snap.hudShowAdaptiveStatus() && bottleneckLine != null && !bottleneckLine.isEmpty() && count < MAX_LINES) {
                     for (String line : bottleneckLine.split("\\n", 9)) {

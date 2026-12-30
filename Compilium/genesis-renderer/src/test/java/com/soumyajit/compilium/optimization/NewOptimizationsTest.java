@@ -569,6 +569,17 @@ final class NewOptimizationsTest {
         reloader.join(3000);
 
         assertEquals(-1, cache.get("hello"));
+        cache.put("hello", 45);
+        assertEquals(45, cache.get("hello"));
+        assertTrue(cache.consumeHitFlag());
+
+        Thread secondReload = new Thread(cache::invalidate);
+        secondReload.start();
+        secondReload.join(3000);
+        assertFalse(secondReload.isAlive());
+        cache.put("new", 42);
+        assertEquals(-1, cache.get("hello"));
+        assertEquals(42, cache.get("new"));
     }
 
     // --- BoundedTaskScheduler ---

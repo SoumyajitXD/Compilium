@@ -1,72 +1,67 @@
 package com.soumyajit.compilium;
 
-import com.soumyajit.compilium.client.CompiliumClient;
-import com.soumyajit.compilium.config.CompiliumConfig;
-import com.soumyajit.compilium.config.CompiliumConfigService;
-import com.soumyajit.compilium.config.ConfigBackup;
-import net.minecraftforge.fml.loading.FMLPaths;
-import java.io.IOException;
-import com.soumyajit.compilium.optimization.FontWidthCacheRegistry;
-import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import com.mojang.logging.LogUtils;
+import com.soumyajit.compilium.client.CompiliumClientBootstrap;
+import com.soumyajit.compilium.config.ServerConfig;
+import com.soumyajit.compilium.ml.CamlLifecycleEvent;
+import com.soumyajit.compilium.ml.CamlPrediction;
+import com.soumyajit.compilium.ml.ServerCamlPredictor;
+import com.soumyajit.compilium.server.ServerCaieEngine;
+import com.soumyajit.compilium.server.ServerLifecycleHandler;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
-import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.fml.IExtensionPoint;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.network.NetworkConstants;
 import org.slf4j.Logger;
-import com.mojang.logging.LogUtils;
 
 @Mod(Compilium.MOD_ID)
 public final class Compilium {
     public static final String MOD_ID = "compilium";
+    public static final String VERSION = "1.1.0";
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public Compilium() {
-        FMLJavaModLoadingContext modLoadingContext = FMLJavaModLoadingContext.get();
-        // Preserve legacy and unknown values before Forge validates the file, then
-        // initialize the single authoritative Compilium configuration service.
-        try {
-            ConfigBackup.preserve(FMLPaths.CONFIGDIR.get().resolve("compilium-client.toml"));
-        } catch (IOException failure) {
-            throw new IllegalStateException("Cannot protect the existing Compilium configuration before Forge loading", failure);
-        }
-        CompiliumConfigService service = CompiliumConfigService.initializeGlobal(FMLPaths.CONFIGDIR.get());
-        if (service.startupReport().migratedFromLegacy()) {
-            LOGGER.info("Compilium configuration migrated: {}", service.startupReport().migrationSummary());
-        }
-        if (!service.startupReport().errorMessage().isEmpty()) {
-            LOGGER.warn("Compilium configuration startup notice: {}", service.startupReport().errorMessage());
-        }
-        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, CompiliumConfig.SPEC);
-        modLoadingContext.getModEventBus().addListener(Compilium::onConfigEvent);
-        modLoadingContext.getModEventBus().addListener(Compilium::onRegisterReloadListeners);
-        modLoadingContext.getModEventBus().addListener(Compilium::onRegisterGuiOverlays);
-        modLoadingContext.getModEventBus().addListener(Compilium::onRegisterKeyMappings);
-        DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> CompiliumClient::bootstrap);
+        LOGGER.info("Initializing Compilium {} on {} (integrated Embeddium-derived renderer, ImmediatelyFast, FerriteCore, ModernFix, CAML/CAIE; universal client/server)",
+                VERSION, FMLEnvironment.dist);
+        // All optimizations are local to the installation; no custom network protocol.
+        ModLoadingContext.get().registerExtensionPoint(IExtensionPoint.DisplayTest.class,
+                () -> new IExtensionPoint.DisplayTest(() -> NetworkConstants.IGNORESERVERONLY, (version, remoteIsServer) -> true));
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ServerConfig.SPEC, ServerConfig.FILE_NAME);
+        wireServerAdaptivePredictor();
+        MinecraftForge.EVENT_BUS.register(ServerLifecycleHandler.instance());
+        DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> CompiliumClientBootstrap::initialize);
     }
 
-    private static void onRegisterGuiOverlays(RegisterGuiOverlaysEvent event) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> CompiliumClient.onRegisterGuiOverlays(event));
-    }
-
-    private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> CompiliumClient.onRegisterKeyMappings(event));
-    }
-
-    private static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) rm -> {
-            FontWidthCacheRegistry.invalidateAll();
-            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> CompiliumClient::onResourceReload);
+    /** Wires the isolated, zero-allocation server-side CAML predictor into ServerCaieEngine. */
+    private static void wireServerAdaptivePredictor() {
+        final ServerCamlPredictor predictor = new ServerCamlPredictor(40.0, 0.90, 1);
+        final CamlPrediction scratch = new CamlPrediction();
+        final ServerCaieEngine engine = ServerLifecycleHandler.engine();
+        engine.setResetCallback(() -> predictor.onLifecycleEvent(CamlLifecycleEvent.SERVER_STOP));
+        engine.setAdvisoryUpdater((tickMs, ewma, spread, entityP, chunkP, heapRatio, out) -> {
+            boolean ok = predictor.observeAndPredictTick(tickMs, ewma, spread, entityP, chunkP, heapRatio, scratch);
+            if (!ok || !scratch.isValid()) {
+                return false;
+            }
+            out.fill(
+                    true,
+                    scratch.isInWarmup(),
+                    scratch.isOutlier(),
+                    scratch.isSustainedOverload(),
+                    scratch.isTransientSpike(),
+                    scratch.getPredictedTimeMs(),
+                    scratch.getPredictedPressureRatio(),
+                    scratch.getDeltaTrendMs(),
+                    scratch.getConfidence(),
+                    scratch.getCategory().name(),
+                    scratch.getCategoryConfidence()
+            );
+            return true;
         });
-    }
-
-    /** The mod event bus is common-side; only the client handler needs client classes. */
-    private static void onConfigEvent(ModConfigEvent event) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> CompiliumClient.onConfigEvent(event));
     }
 }

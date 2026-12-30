@@ -8,12 +8,24 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Migrates older Compilium config snapshots (v0 / v1) to the current v2 schema,
- * preserving user settings, normalizing legacy keys, and initializing missing defaults.
+ * Migrates older Compilium config snapshots (v0 / v1 / v2) to the current v3 schema,
+ * preserving user settings, normalizing legacy keys, upgrading untouched legacy
+ * all-false optimization defaults, and initializing missing defaults.
  */
 public final class ConfigMigration {
-    public static final int CURRENT_VERSION = 2;
+    public static final int CURRENT_VERSION = 3;
     public static final String VERSION_KEY = "general.configVersion";
+
+    public static final List<String> CORE_OPTIMIZATION_KEYS = List.of(
+            "optimization.skipEmptyParticleBuckets",
+            "optimization.particleProviderCache",
+            "optimization.entityCullingNoAlloc",
+            "optimization.blockEntityDistanceNoAlloc",
+            "optimization.fontWidthCache",
+            "optimization.stringSplitterWidthNoAlloc",
+            "optimization.stringSplitterExtendedNoAlloc",
+            "optimization.entityNameTagNoAlloc"
+    );
 
     public record MigrationResult(
             int fromVersion,
@@ -56,6 +68,7 @@ public final class ConfigMigration {
         defaults.put("optimization.stringSplitterExtendedNoAlloc", true);
         defaults.put("optimization.entityNameTagNoAlloc", true);
 
+        defaults.put("adaptive.camlEnabled", true);
         defaults.put("adaptive.enabled", false);
         defaults.put("adaptive.targetFps", 60);
         defaults.put("adaptive.persistLearning", false);
@@ -149,12 +162,18 @@ public final class ConfigMigration {
     }
 
     /**
-     * Migrates a dotted-key configuration map from v0 or v1 to v2.
-     * Existing user values are always preserved over defaults and legacy aliases.
+     * Migrates a dotted-key configuration map from v0, v1, or v2 to v3.
+     * Existing user values are always preserved over defaults and legacy aliases,
+     * except when upgrading from schema {@code < 3} with all 8 core optimization
+     * switches set to {@code false} (the untouched pre-V1.1.0 default signature).
      */
     public static MigrationResult migrate(Map<String, Object> sourceConfig) {
+        return migrate(sourceConfig, detectVersion(sourceConfig));
+    }
+
+    public static MigrationResult migrate(Map<String, Object> sourceConfig, int explicitFromVersion) {
         Objects.requireNonNull(sourceConfig, "sourceConfig");
-        int fromVersion = detectVersion(sourceConfig);
+        int fromVersion = Math.max(0, explicitFromVersion);
         Map<String, Object> out = new LinkedHashMap<>(sourceConfig);
         // A newer schema may have redefined keys or defaults. Leave it entirely
         // untouched rather than silently downgrading or rewriting its contents.
@@ -180,7 +199,17 @@ public final class ConfigMigration {
             }
         }
 
-        // Step 2: Normalize general.profile if it was an unknown/legacy string.
+        // Step 2: Upgrade untouched legacy v0/v1/v2 optimization defaults (all 8 explicitly false)
+        // to the v3 default (true). If only a subset are false, treat them as explicit user choices.
+        if (fromVersion < 3 && isAllCoreOptimizationsFalse(out)) {
+            for (String key : CORE_OPTIMIZATION_KEYS) {
+                out.put(key, Boolean.TRUE);
+                migratedKeys.add(key + " (legacy false -> true)");
+            }
+            changed = true;
+        }
+
+        // Step 3: Normalize general.profile if it was an unknown/legacy string.
         Object profileObj = out.get("general.profile");
         if (profileObj instanceof String profileStr) {
             int targetFps = out.get("adaptive.targetFps") instanceof Number n ? n.intValue() : 60;
@@ -192,7 +221,7 @@ public final class ConfigMigration {
             }
         }
 
-        // Step 3: Initialize any missing v2 defaults.
+        // Step 4: Initialize any missing defaults.
         for (Map.Entry<String, Object> def : V2_DEFAULTS.entrySet()) {
             if (!out.containsKey(def.getKey())) {
                 out.put(def.getKey(), def.getValue());
@@ -201,7 +230,7 @@ public final class ConfigMigration {
             }
         }
 
-        // Step 4: Stamp current schema version.
+        // Step 5: Stamp current schema version.
         if (!Integer.valueOf(CURRENT_VERSION).equals(out.get(VERSION_KEY))) {
             out.put(VERSION_KEY, CURRENT_VERSION);
             changed = true;
@@ -215,5 +244,22 @@ public final class ConfigMigration {
                 List.copyOf(initializedDefaults),
                 changed
         );
+    }
+
+    private static boolean isAllCoreOptimizationsFalse(Map<String, Object> map) {
+        for (String key : CORE_OPTIMIZATION_KEYS) {
+            if (!map.containsKey(key)) {
+                return false;
+            }
+            Object raw = map.get(key);
+            if (raw instanceof Boolean b) {
+                if (b) return false;
+            } else if (raw instanceof String s) {
+                if (!"false".equalsIgnoreCase(s.trim())) return false;
+            } else {
+                return false;
+            }
+        }
+        return true;
     }
 }

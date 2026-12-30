@@ -1,29 +1,29 @@
 modLoader="javafml"
 loaderVersion="[47,)"
-license="Apache-2.0 AND LGPL-3.0-only"
+license="Apache-2.0 AND LGPL-3.0-only AND LGPL-3.0-or-later AND MIT"
 
 [[mods]]
 modId="compilium"
-version="1.0.2"
+version="1.1.0"
 displayName="Compilium"
 logoFile="compilium-logo.jpg"
-displayTest="IGNORE_ALL_VERSION"
+displayTest="NONE"
 authors="Soumyajit Biswas"
-description='''Client-side performance optimization with an integrated Embeddium-derived renderer.'''
+description='''Client and server performance optimizations with an integrated Embeddium-derived client renderer.'''
 
 [[dependencies.compilium]]
 modId="forge"
 mandatory=true
 versionRange="[47,)"
 ordering="NONE"
-side="CLIENT"
+side="BOTH"
 
 [[dependencies.compilium]]
 modId="minecraft"
 mandatory=true
 versionRange="[1.20.1,1.21)"
 ordering="NONE"
-side="CLIENT"
+side="BOTH"
 
 [[dependencies.compilium]]
 modId="embeddium"
@@ -35,6 +35,7 @@ side="CLIENT"
 [[mods]]
 modId="embeddium"
 version="${file.jarVersion}"
+displayTest="NONE"
 displayName="Compilium Renderer (Embeddium compatibility)"
 logoFile="compilium-logo.jpg"
 description='''
@@ -46,6 +47,7 @@ authors="embeddedt"
 [[mods]]
 modId = "rubidium"
 version = "0.7.1"
+displayTest="NONE"
 displayName = "Compilium Compatibility (Rubidium)"
 description = '''
 Stub, to allow mods detecting Rubidium to function as expected.
@@ -70,6 +72,20 @@ side = "CLIENT"
 # Compilium provides native Extras parity; standalone Extras/Chloride conflict with Compilium mixins
 [[dependencies.compilium]]
 modId = "sodiumextras"
+mandatory = false
+versionRange = "[0.0.0-NOT-COMPATIBLE]"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.compilium]]
+modId = "embeddium_extra"
+mandatory = false
+versionRange = "[0.0.0-NOT-COMPATIBLE]"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.compilium]]
+modId = "rubidium_extra"
 mandatory = false
 versionRange = "[0.0.0-NOT-COMPATIBLE]"
 ordering = "NONE"

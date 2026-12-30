@@ -51,7 +51,7 @@ import java.util.stream.Stream;
 
 public class EmbeddiumVideoOptionsScreen extends Screen {
     private static final ResourceLocation LOGO_LOCATION = new ResourceLocation("compilium", "textures/gui/logo.png");
-    private static final int LOGO_SIZE = 1024;
+    private static final int LOGO_SIZE = 80;
 
     private static final AtomicReference<Component> tabFrameSelectedTab = new AtomicReference<>(null);
     private final AtomicReference<Integer> tabFrameScrollBarOffset = new AtomicReference<>(0);
@@ -286,19 +286,6 @@ public class EmbeddiumVideoOptionsScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics gfx) {
         super.renderBackground(gfx);
-
-        // Render watermarks
-        gfx.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        gfx.blit(LOGO_LOCATION, this.logoDim.x(), this.logoDim.y(), this.logoDim.width(), this.logoDim.height(), 0.0F, 0.0F, LOGO_SIZE, LOGO_SIZE, LOGO_SIZE, LOGO_SIZE);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
-        RenderSystem.depthMask(true);
-        RenderSystem.enableDepthTest();
-        gfx.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     @Override

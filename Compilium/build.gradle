@@ -137,7 +137,9 @@ tasks.named('jar', Jar).configure {
     dependsOn tasks.named('compileJava')
     preserveFileTimestamps = false
     reproducibleFileOrder = true
-    from('LICENSE') { into 'META-INF' }
+    from('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md')
+    into('META-INF') { from('LICENSE', 'NOTICE') }
+    into('licenses') { from('LICENSES') }
     from(refmapFile) {
         into ''
     }
@@ -178,16 +180,105 @@ tasks.register('runTraceLab', JavaExec) {
     mainClass = 'com.soumyajit.compilium.benchmark.AdaptiveTraceLab'
 }
 
+def dev10SrcDir = layout.buildDirectory.dir('dev10-src')
 def dev10ClassesDir = layout.buildDirectory.dir('dev10-classes')
+// A daemon can inherit an incomplete command-scoped Git configuration (a count
+// without corresponding values), causing spawned Git commands to fail. Do not
+// pass transient command-scoped configuration to the historical extractor.
+def historicalGit = { List<String> arguments ->
+    def process = new ProcessBuilder((['git'] + arguments).collect { it.toString() }).directory(projectDir)
+    process.environment().keySet().removeIf { it == 'GIT_CONFIG_COUNT' || it.startsWith('GIT_CONFIG_KEY_') || it.startsWith('GIT_CONFIG_VALUE_') }
+    process
+}
 
-tasks.register('compileHistoricalDev10', JavaCompile) {
-    description = 'Compiles the preserved historical dev.10 adaptive engine sources into build/dev10-classes.'
-    source = fileTree('src/historicalDev10/java') { include '**/*.java' }
-    classpath = sourceSets.main.compileClasspath
-    destinationDirectory = dev10ClassesDir
-    options.encoding = 'UTF-8'
-    options.release = 17
-    options.compilerArgs.add('-proc:none')
+tasks.register('compileHistoricalDev10') {
+    description = 'Extracts and compiles the exact historical dev.10 (commit a618453) adaptive engine into build/dev10-classes.'
+    outputs.dir(dev10ClassesDir)
+    doLast {
+        def srcRoot = dev10SrcDir.get().asFile
+        def classesRoot = dev10ClassesDir.get().asFile
+        if (srcRoot.exists()) srcRoot.deleteDir()
+        if (classesRoot.exists()) classesRoot.deleteDir()
+        srcRoot.mkdirs()
+        classesRoot.mkdirs()
+
+        def gitDir = file('.git')
+        def snapshotDir = file('genesis-renderer/src/historicalDev10/java')
+        def useGit = false
+        if (gitDir.exists()) {
+            try {
+                def probe = historicalGit(['cat-file', '-e', 'a618453^{commit}'])
+                        .redirectErrorStream(true)
+                        .start()
+                probe.inputStream.readAllBytes()
+                useGit = (probe.waitFor() == 0)
+            } catch (IOException ignored) {
+                useGit = false
+            }
+        }
+
+        def extracted = []
+        if (useGit) {
+            def listProc = historicalGit(['ls-tree', '-r', '--name-only', 'a618453', 'src/main/java/com/soumyajit/compilium/caie'])
+                    .redirectErrorStream(true)
+                    .start()
+            def listOutput = listProc.inputStream.readLines()
+            def files = listOutput.findAll { it.endsWith('.java') }
+            def listStatus = listProc.waitFor()
+            if (listStatus != 0 || files.isEmpty()) {
+                throw new GradleException("Failed to list dev.10 caie sources from commit a618453 (git exit ${listStatus}): ${listOutput.join('\n')}")
+            }
+            files += [
+                    'src/main/java/com/soumyajit/compilium/config/PerformanceProfile.java',
+                    'src/main/java/com/soumyajit/compilium/optimization/CoalescingMaintenanceWorker.java'
+            ]
+
+            files.each { repoPath ->
+                def relPath = repoPath.replace('src/main/java/', '')
+                def outFile = new File(srcRoot, relPath)
+                outFile.parentFile.mkdirs()
+                def showProc = historicalGit(['show', "a618453:${repoPath}"])
+                        .start()
+                outFile.bytes = showProc.inputStream.bytes
+                if (showProc.waitFor() != 0) {
+                    throw new GradleException("Failed to extract a618453:${repoPath}")
+                }
+                extracted << outFile
+            }
+            logger.lifecycle("compileHistoricalDev10: compiling ${extracted.size()} Java files extracted from Git commit a618453.")
+        } else if (snapshotDir.isDirectory()) {
+            extracted = fileTree(snapshotDir) { include '**/*.java' }.files.sort { it.absolutePath }
+            def requiredRelPaths = [
+                    'com/soumyajit/compilium/config/PerformanceProfile.java',
+                    'com/soumyajit/compilium/optimization/CoalescingMaintenanceWorker.java'
+            ]
+            def missing = requiredRelPaths.findAll { !new File(snapshotDir, it).isFile() }
+            def caieFiles = fileTree(new File(snapshotDir, 'com/soumyajit/compilium/caie')) { include '*.java' }.files
+            if (extracted.isEmpty() || caieFiles.isEmpty() || !missing.isEmpty()) {
+                throw new GradleException(
+                        "Preserved historical dev.10 snapshot at ${snapshotDir.absolutePath} is incomplete " +
+                        "(total=${extracted.size()}, caie=${caieFiles.size()}, missing=${missing})."
+                )
+            }
+            logger.lifecycle("compileHistoricalDev10: Git commit a618453 unavailable; compiling verbatim preserved snapshot from ${snapshotDir.absolutePath} (${extracted.size()} Java files).")
+        } else {
+            throw new GradleException(
+                    "Cannot compile historical dev.10 sources: neither Git commit a618453 (via ${gitDir.absolutePath}) " +
+                    "nor preserved verbatim snapshot (${snapshotDir.absolutePath}) is available."
+            )
+        }
+
+        def compiler = javax.tools.ToolProvider.getSystemJavaCompiler()
+        if (compiler == null) {
+            throw new GradleException('No system JavaCompiler available to compile historical dev.10 sources')
+        }
+        def classpath = sourceSets.main.compileClasspath.files.collect { it.absolutePath }.join(File.pathSeparator)
+        def args = ['-encoding', 'UTF-8', '--release', '17', '-proc:none', '-cp', classpath, '-d', classesRoot.absolutePath] + extracted.collect { it.absolutePath }
+        int rc = compiler.run(null, System.out, System.err, args as String[])
+        if (rc != 0) {
+            throw new GradleException("Historical dev.10 compilation failed with exit code ${rc}")
+        }
+    }
 }
 
 tasks.named('test', Test).configure {

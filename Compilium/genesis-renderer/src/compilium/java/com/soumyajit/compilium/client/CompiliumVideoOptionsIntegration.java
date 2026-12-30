@@ -428,7 +428,7 @@ public final class CompiliumVideoOptionsIntegration {
                 .setTooltip(Component.literal(enabled ? tooltip : tooltip + " Unavailable while shaders are active."))
                 .setControl(opt -> new SliderControl(opt, min, max, step, v -> Component.literal(v + suffix)))
                 .setEnabled(enabled)
-                .setBinding((v, val) -> v.set(key, val), v -> v.getInt(key))
+                .setBinding((v, val) -> v.set(key, val), v -> Math.max(min, Math.min(max, v.getInt(key))))
                 .setImpact(impact)
                 .build();
     }
@@ -440,7 +440,7 @@ public final class CompiliumVideoOptionsIntegration {
                 .setName(Component.literal(name))
                 .setTooltip(Component.literal(tooltip))
                 .setControl(opt -> new SliderControl(opt, minPct, maxPct, stepPct, ControlValueFormatter.percentage()))
-                .setBinding((v, val) -> v.set(key, val / 100.0D), v -> (int) Math.round(v.getDouble(key) * 100.0D))
+                .setBinding((v, val) -> v.set(key, val / 100.0D), v -> Math.max(minPct, Math.min(maxPct, (int) Math.round(v.getDouble(key) * 100.0D))))
                 .setImpact(OptionImpact.LOW)
                 .build();
     }
@@ -454,8 +454,8 @@ public final class CompiliumVideoOptionsIntegration {
         return OptionImpl.createBuilder(int.class, CompiliumOptionStorage.INSTANCE)
                 .setName(Component.literal(name))
                 .setTooltip(Component.literal(tooltip))
-                .setControl(opt -> new SliderControl(opt, iMin, iMax, 1, v -> Component.literal(String.format("%.1f%s", v / (double) scale, suffix))))
-                .setBinding((v, val) -> v.set(key, val / (double) scale), v -> (int) Math.round(v.getDouble(key) * scale))
+                .setControl(opt -> new SliderControl(opt, iMin, iMax, 1, v -> Component.literal(String.format(java.util.Locale.ROOT, "%.1f%s", v / (double) scale, suffix))))
+                .setBinding((v, val) -> v.set(key, val / (double) scale), v -> Math.max(iMin, Math.min(iMax, (int) Math.round(v.getDouble(key) * scale))))
                 .setImpact(OptionImpact.LOW)
                 .build();
     }

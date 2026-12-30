@@ -3,14 +3,9 @@ package me.jellysquid.mods.sodium.client;
 import me.jellysquid.mods.sodium.client.data.fingerprint.FingerprintMeasure;
 import me.jellysquid.mods.sodium.client.data.fingerprint.HashedFingerprint;
 import me.jellysquid.mods.sodium.client.gui.SodiumGameOptions;
-import net.minecraftforge.fml.IExtensionPoint;
 import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.fml.loading.FMLLoader;
-import net.minecraftforge.network.NetworkConstants;
 
 import org.embeddedt.embeddium.api.EmbeddiumConstants;
 import org.embeddedt.embeddium.render.ShaderModBridge;
@@ -22,7 +17,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 
-@Mod(SodiumClientMod.MODID)
 public class SodiumClientMod {
     public static final String MODID = EmbeddiumConstants.MODID;
     public static final String MODNAME = EmbeddiumConstants.MODNAME;
@@ -32,14 +26,8 @@ public class SodiumClientMod {
 
     private static String MOD_VERSION;
 
-    public SodiumClientMod() {
+    public static void initialize() {
         MOD_VERSION = ModList.get().getModContainerById(MODID).get().getModInfo().getVersion().toString();
-        ModLoadingContext.get().registerExtensionPoint(IExtensionPoint.DisplayTest.class, () -> new IExtensionPoint.DisplayTest(() -> NetworkConstants.IGNORESERVERONLY, (a, b) -> true));
-
-        if (!FMLLoader.getDist().isClient()) {
-            return;
-        }
-
         TaintDetector.init();
 
         var eventBus = FMLJavaModLoadingContext.get().getModEventBus();
@@ -51,7 +39,7 @@ public class SodiumClientMod {
                 throw new RuntimeException(e);
             }
         }
-        eventBus.addListener(this::onClientSetup);
+        eventBus.addListener(SodiumClientMod::onClientSetup);
 
         try {
             updateFingerprint();
@@ -60,7 +48,7 @@ public class SodiumClientMod {
         }
     }
 
-    public void onClientSetup(final FMLClientSetupEvent event) {
+    public static void onClientSetup(final FMLClientSetupEvent event) {
         IncompatibleModManager.checkMods(event);
         FlawlessFrames.onClientInitialization();
     }

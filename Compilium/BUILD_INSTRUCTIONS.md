@@ -1,6 +1,6 @@
-# Build & Recombination Instructions — Compilium V1.0.2
+# Build & Recombination Instructions — Compilium V1.1.0 ("Operation Singularity")
 
-These instructions allow any recipient of `compilium-1.0.2.jar` to rebuild the combined mod JAR or modify and recombine the `LGPL-3.0-only` Embeddium-derived renderer (`genesis-renderer/`) with Compilium (`Apache-2.0`) under LGPL-3.0 Section 4.
+These instructions allow any recipient of `compilium-1.1.0.jar` to rebuild the combined mod JAR or modify and recombine the `LGPL-3.0-only` Embeddium-derived renderer (`genesis-renderer/`) with Compilium (`Apache-2.0`) under LGPL-3.0 Section 4.
 
 ## Prerequisites
 
@@ -17,22 +17,22 @@ During the first build, `DownloadOfficialMappingsTask` (`genesis-renderer/buildS
 
 ## Building the Production JAR
 
-1. Extract `Compilium-1.0.2-source.zip` (or clone the repository and `cd Compilium`).
+1. Extract `Compilium-1.1.0-source.zip` (or open `releases/V1.1.0/source`).
 2. Ensure `JAVA_HOME` points to JDK 17.
 3. Open a terminal in `genesis-renderer/` and run tests + production reobfuscated JAR generation:
    - **Windows (PowerShell)**:
      ```powershell
-     .\gradlew.bat --no-daemon test reobfJar
+     .\gradlew.bat --no-daemon clean test reobfJar
      ```
    - **Linux / macOS**:
      ```bash
-     ./gradlew --no-daemon test reobfJar
+     ./gradlew --no-daemon clean test reobfJar
      ```
 4. The resulting combined production JAR is written to:
-   `genesis-renderer/build/libs/compilium-1.0.2.jar`
-5. *(Optional)* Run the root Compilium test and verification suite from the `Compilium/` directory:
+   `genesis-renderer/build/libs/compilium-1.1.0.jar`
+5. *(Optional)* Run the root Compilium test and verification suite from the `Compilium/` source directory:
    ```bash
-   ./gradlew --no-daemon build verifyProductionJar
+   ./gradlew --no-daemon clean test build
    ```
 
 ## Modifying and Recombining the LGPL-Covered Renderer
@@ -40,4 +40,10 @@ During the first build, `DownloadOfficialMappingsTask` (`genesis-renderer/buildS
 To exercise LGPL-3.0 Section 4 modification and recombination rights:
 1. Edit the Embeddium-derived renderer source files under `genesis-renderer/src/main/java/` (or `genesis-renderer/src/compat/`, `genesis-renderer/src/legacy/`).
 2. Re-run `.\gradlew.bat --no-daemon test reobfJar` (or `./gradlew --no-daemon test reobfJar`) inside `genesis-renderer/` to compile, test, reobfuscate, and recombine the modified renderer with Compilium (`genesis-renderer/src/compilium/`).
-3. Install the rebuilt `genesis-renderer/build/libs/compilium-1.0.2.jar` into your Minecraft `1.20.1` Forge client `mods/` directory.
+3. Install the rebuilt `genesis-renderer/build/libs/compilium-1.1.0.jar` into your Minecraft `1.20.1` Forge client `mods/` directory.
+
+## V1.1.0 integrated modules
+
+The selected ImmediatelyFast and FerriteCore source is in `genesis-renderer/src/compilium/java/com/soumyajit/compilium/`. The adapted ModernFix source is in `genesis-renderer/src/main/java/com/soumyajit/compilium/upstream/modernfix/`. Recipients can modify these respective components and rebuild the combined archive with the same renderer build command. The build registers all three integrated Mixin configurations, shares the renderer refmap, and packages the component licenses.
+
+The root build is a separate historical/regression-verification project. It does not generate the unified renderer artifact. Do not install it in a Minecraft instance. The root historical replay task requires the original verified commit a618453 or the retained historical source in the integrated renderer tree. Use the integrated build for normal source recombination.

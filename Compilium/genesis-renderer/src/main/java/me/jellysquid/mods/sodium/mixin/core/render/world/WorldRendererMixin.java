@@ -30,6 +30,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.SortedSet;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -53,6 +54,10 @@ public abstract class WorldRendererMixin implements WorldRendererExtended {
     @Shadow
     @Final
     private Minecraft minecraft;
+
+    @Shadow
+    @Nullable
+    private ClientLevel level;
 
     @Shadow(remap = false)
     public Frustum getFrustum() {
@@ -212,6 +217,12 @@ public abstract class WorldRendererMixin implements WorldRendererExtended {
 
     @Inject(method = "allChanged()V", at = @At("RETURN"))
     private void onReload(CallbackInfo ci) {
+        // LevelRenderer.setLevel(newLevel) updates this.level and calls allChanged() BEFORE
+        // returning to our onWorldChanged() hook. Skip the stale-world reload so dimension
+        // transitions perform a single worker-thread restart inside setWorld(newLevel).
+        if (this.level != this.renderer.getWorld()) {
+            return;
+        }
         RenderDevice.enterManagedCode();
 
         try {

@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.soumyajit.compilium.upstream.immediatelyfast.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "embeddium-refmap.json",
+  "plugin": "com.soumyajit.compilium.mixin.UpstreamMixinPlugin",
+  "client": [
+    "FastFontLookupMixin",
+    "FastBufferUploadMixin",
+    "FontSetAccessor",
+    "FastTextDrawerMixin",
+    "FontAtlasResizeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

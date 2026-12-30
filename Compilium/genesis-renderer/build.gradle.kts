@@ -19,7 +19,7 @@ tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
 }
 
-version = "1.0.2"
+version = "1.1.0"
 group = "maven_group"()
 println("Embeddium: $version")
 
@@ -34,6 +34,19 @@ val extraSourceSets = arrayOf("legacy", "compat")
 
 sourceSets {
     val main = getByName("main")
+
+    val googleaccess = create("googleaccess") {
+        java {
+            compileClasspath += main.compileClasspath
+        }
+    }
+    val googleimpl = create("googleimpl") {
+        java {
+            compileClasspath += googleaccess.output + main.compileClasspath + main.output
+        }
+    }
+    main.runtimeClasspath += googleimpl.output
+    getByName("test").runtimeClasspath += googleaccess.output + googleimpl.output
 
     extraSourceSets.forEach {
         val sourceset = create(it)
@@ -125,6 +138,9 @@ mixin {
     add(sourceSets["main"], "embeddium-refmap.json")
     config("embeddium.mixins.json")
     config("compilium.mixins.json")
+    config("compilium.ferritecore.mixins.json")
+    config("compilium.immediatelyfast.mixins.json")
+    config("compilium.modernfix.mixins.json")
 }
 
 obfuscation {
@@ -178,6 +194,11 @@ tasks.processResources {
         filter { line: String -> line }
         filteringCharset = "UTF-8"
     }
+    // Package FerriteCore 6.0.1 googleaccess classes with .class_manual suffix to avoid ModLauncher auto-scanning.
+    into("googleaccess") {
+        from(sourceSets["googleaccess"].output)
+        rename { filename -> "${filename}_manual" }
+    }
 }
 
 tasks.withType<JavaCompile> {
@@ -193,7 +214,11 @@ tasks.named<Jar>("jar").configure {
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
 
+    from("../LICENSE", "../NOTICE", "../THIRD_PARTY_NOTICES.md")
     from("COPYING", "COPYING.LESSER", "README.md", "COMPILIUM-LICENSE", "COMPILIUM-THIRD-PARTY-NOTICES.md")
+    from("../LICENSES") { into("licenses") }
+    from(listOf("../LICENSE", "../NOTICE")) { into("META-INF") }
+    from(sourceSets["googleimpl"].output.classesDirs)
 
     extraSourceSets.forEach {
         from(sourceSets[it].output.classesDirs)
@@ -232,10 +257,7 @@ publishing {
     }
 
     repositories {
-        val localMaven = System.getenv("local_maven")
-        if (!localMaven.isNullOrBlank()) {
-            maven("file://$localMaven")
-        }
+        maven("file://${System.getenv("local_maven")}")
     }
 }
 

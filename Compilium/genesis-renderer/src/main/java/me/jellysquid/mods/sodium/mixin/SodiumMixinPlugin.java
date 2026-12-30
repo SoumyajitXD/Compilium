@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import static me.jellysquid.mods.sodium.client.SodiumClientMod.MODNAME;
+import static org.embeddedt.embeddium.api.EmbeddiumConstants.MODNAME;
 
 @SuppressWarnings("unused")
 public class SodiumMixinPlugin implements IMixinConfigPlugin {
@@ -34,13 +34,14 @@ public class SodiumMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void onLoad(String mixinPackage) {
+        if (FMLLoader.getDist() != Dist.CLIENT) return;
         try {
             this.config = MixinConfig.load(ConfigMigrator.handleConfigMigration("embeddium-mixins.properties").toFile());
         } catch (Exception e) {
             throw new RuntimeException("Could not load configuration file for " + MODNAME, e);
         }
 
-        this.logger.info("Loaded configuration file for " + MODNAME + ": {} options available, {} override(s) found",
+        this.logger.info("Loaded Compilium integrated " + MODNAME + " renderer configuration: {} options available, {} override(s) found",
                 this.config.getOptionCount(), this.config.getOptionOverrideCount());
 
         SodiumPreLaunch.onPreLaunch();

@@ -133,3 +133,16 @@ Complete corresponding source and Gradle build scripts for V1.0.0 are provided i
 `cd genesis-renderer && ./gradlew --no-daemon test reobfJar`
 
 
+
+
+## Compilium V1.1.0-dev.1 source-integrated components
+
+The development source includes selected adaptations of the following independently licensed projects. The upstream authors are credited here and in the source files. Inclusion implies no endorsement.
+
+- **ImmediatelyFast** (RaphiMC/RK_01 and contributors, copyright 2023–2026), LGPL-3.0-or-later, from the supplied 1.5.7-SNAPSHOT+1.20.4 source. Includes adapted font lookup and dynamic vertex/index upload code under `com.soumyajit.compilium.upstream.immediatelyfast`. License in `META-INF/licenses/ImmediatelyFast-LGPL-3.0-or-later.txt`.
+- **FerriteCore** (malte0811, copyright 2020), MIT, from the supplied 6.1.1 Minecraft 1.20.5 source. Includes adapted state cache, model resource location and optional model-list compaction code under `com.soumyajit.compilium.ferritecore`. License in `LICENSE-FerriteCore.txt` and `licenses/MIT-FerriteCore.txt` in the JAR; source archive `LICENSES/MIT-FerriteCore.txt`.
+- **ModernFix** (embeddedt, copyright 2022), LGPL-3.0-or-later, from the supplied 5.28 release-line source. Includes selected registry, tag, cache and model transformations under `com.soumyajit.compilium.upstream.modernfix`. License in `licenses/ModernFix-LGPL-3.0-or-later.txt` in the JAR; source archive `LICENSES/ModernFix-LGPL-3.0-or-later.txt`.
+
+These adaptations preserve component-level license terms. Full LGPL and GPL texts are included in the corresponding source and JAR license resources. Compilium does not advertise the three upstream mod IDs or include independent copies of their original mod JARs.
+
+The corresponding development source contains the modified source, component-level notices, upstream modification records, and Gradle compilation and recombination instructions. See `BUILD_INSTRUCTIONS.md` for Java 17 build commands. This is an in-progress source integration and redistribution qualification remains pending.

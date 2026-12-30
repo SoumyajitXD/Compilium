@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * cross-setting validation for all Compilium-owned configuration settings.
  */
 public final class CompiliumConfigSchema {
-    public static final int CURRENT_SCHEMA_VERSION = 2;
+    public static final int CURRENT_SCHEMA_VERSION = 3;
     public static final int MAX_EXEMPTION_ENTRIES = 1024;
     private static final Pattern EXEMPTION_PATTERN = Pattern.compile("[a-z0-9_.-]+:(\\*|[a-z0-9_./-]+)");
 
@@ -147,6 +147,8 @@ public final class CompiliumConfigSchema {
                 "Maximum selected ambient particles admitted per game tick.");
 
         // Adaptive Engine (controller, permissions, overrides, locks)
+        reg(map, "adaptive.camlEnabled", ValueType.BOOLEAN, true, 0, 0, Category.ADAPTIVE, ApplyPolicy.LIVE,
+                "Master toggle for Compilium Adaptive Machine Learning (CAML) client prediction.");
         reg(map, "adaptive.enabled", ValueType.BOOLEAN, false, 0, 0, Category.ADAPTIVE, ApplyPolicy.LIVE,
                 "Enable experimental adaptive controller (requires at least one permitted action).");
         reg(map, "adaptive.persistLearning", ValueType.BOOLEAN, false, 0, 0, Category.ADAPTIVE, ApplyPolicy.LIVE,

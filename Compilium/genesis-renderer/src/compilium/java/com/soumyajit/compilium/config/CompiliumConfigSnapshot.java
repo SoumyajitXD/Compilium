@@ -174,6 +174,7 @@ public final class CompiliumConfigSnapshot {
     public int cosmeticParticleBudget() { return getInt("rendering.cosmeticParticleBudget"); }
 
     // Adaptive Engine
+    public boolean camlEnabled() { return getBoolean("adaptive.camlEnabled"); }
     public boolean adaptiveEnabled() { return getBoolean("adaptive.enabled"); }
     public boolean persistLearning() { return getBoolean("adaptive.persistLearning"); }
     public boolean allowExploration() { return getBoolean("adaptive.allowExploration"); }

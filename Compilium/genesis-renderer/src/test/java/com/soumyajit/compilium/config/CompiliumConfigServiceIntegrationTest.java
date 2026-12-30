@@ -234,7 +234,7 @@ class CompiliumConfigServiceIntegrationTest {
         CompiliumConfigService first = CompiliumConfigService.openDirectory(dir);
         assertTrue(first.startupReport().migratedFromLegacy());
         CompiliumConfigSnapshot snap = first.committed();
-        assertEquals(2, snap.schemaVersion());
+        assertEquals(CompiliumConfigSchema.CURRENT_SCHEMA_VERSION, snap.schemaVersion());
         assertEquals("PERFORMANCE", snap.performanceProfile());
         assertEquals(90, snap.targetFps());
         assertTrue(snap.developmentDiagnostics());

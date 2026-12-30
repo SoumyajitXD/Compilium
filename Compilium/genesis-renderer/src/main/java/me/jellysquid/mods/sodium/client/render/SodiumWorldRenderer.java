@@ -58,10 +58,20 @@ import java.util.stream.Stream;
 public class SodiumWorldRenderer {
     private static final boolean ENABLE_BLOCKENTITY_CULLING = FMLLoader.getLoadingModList().getModFileById("valkyrienskies") == null;
 
+    private static final long REDUNDANT_RELOAD_COALESCE_NANOS = 250_000_000L;
+
     private final Minecraft client;
 
     private ClientLevel world;
     private int renderDistance;
+    private long lastInitNanos;
+    private ClientLevel lastInitWorld;
+    private int lastInitRenderDistance = -1;
+    private com.soumyajit.compilium.compatibility.ModCompatibility.OculusState lastInitOculusState =
+            com.soumyajit.compilium.compatibility.ModCompatibility.OculusState.ABSENT;
+    private int lastInitShaderEpoch;
+    private String lastInitShaderPackKey = "";
+    private boolean pendingDimensionPipelineReload;
 
     private double lastCameraX, lastCameraY, lastCameraZ;
     private double lastCameraPitch, lastCameraYaw;
@@ -122,6 +132,7 @@ public class SodiumWorldRenderer {
 
     private void loadWorld(ClientLevel world) {
         this.world = world;
+        this.pendingDimensionPipelineReload = true;
 
         try (CommandList commandList = RenderDevice.INSTANCE.createCommandList()) {
             this.initRenderer(commandList);
@@ -138,10 +149,24 @@ public class SodiumWorldRenderer {
     }
 
     /**
+     * @return The currently loaded client world, or null if none is attached
+     */
+    public ClientLevel getWorld() {
+        return this.world;
+    }
+
+    /**
      * @return The number of chunk renders which are visible in the current camera's frustum
      */
     public int getVisibleChunkCount() {
-        return this.renderSectionManager.getVisibleChunkCount();
+        return this.renderSectionManager == null ? 0 : this.renderSectionManager.getVisibleChunkCount();
+    }
+
+    /**
+     * @return The total number of tracked chunk sections, or 0 if uninitialized
+     */
+    public int getTotalSectionCount() {
+        return this.renderSectionManager == null ? 0 : this.renderSectionManager.getTotalSections();
     }
 
     /**
@@ -266,6 +291,43 @@ public class SodiumWorldRenderer {
             return;
         }
 
+        int currentDistance = this.client.options.getEffectiveRenderDistance();
+        var currentOculusState = com.soumyajit.compilium.compatibility.ModCompatibility.detectCurrentOculusState();
+        int currentShaderEpoch = com.soumyajit.compilium.compatibility.ModCompatibility.shaderPipelineGeneration(currentOculusState);
+        String currentShaderPackKey = com.soumyajit.compilium.compatibility.ModCompatibility.activeShaderPackKey(currentOculusState);
+        boolean oculusStateChanged = currentOculusState != this.lastInitOculusState;
+        boolean shaderPackChanged = !currentShaderPackKey.equals(this.lastInitShaderPackKey);
+        long elapsed = System.nanoTime() - this.lastInitNanos;
+        boolean hasManager = this.renderSectionManager != null;
+        boolean sameWorld = this.world == this.lastInitWorld;
+        boolean sameRenderDistance = currentDistance == this.lastInitRenderDistance
+                && currentDistance == this.renderDistance;
+
+        if (elapsed < 0L || elapsed >= com.soumyajit.compilium.optimization.ChunkReloadCoalescer.DEFAULT_VIEW_DISTANCE_COALESCE_NANOS) {
+            this.pendingDimensionPipelineReload = false;
+        }
+
+        if (com.soumyajit.compilium.optimization.ChunkReloadCoalescer.shouldSkipReloadWithDimensionGuard(
+                hasManager,
+                sameWorld,
+                sameRenderDistance,
+                oculusStateChanged,
+                shaderPackChanged,
+                currentShaderEpoch,
+                this.lastInitShaderEpoch,
+                this.pendingDimensionPipelineReload,
+                elapsed
+        )) {
+            if (currentShaderEpoch != this.lastInitShaderEpoch) {
+                // Consume the single post-dimension-change Oculus pipeline epoch bump so any
+                // subsequent explicit shader reload or profile change immediately triggers a rebuild.
+                this.lastInitShaderEpoch = currentShaderEpoch;
+                this.pendingDimensionPipelineReload = false;
+            }
+            return;
+        }
+
+        this.pendingDimensionPipelineReload = false;
         try (CommandList commandList = RenderDevice.INSTANCE.createCommandList()) {
             this.initRenderer(commandList);
         }
@@ -278,6 +340,12 @@ public class SodiumWorldRenderer {
         }
 
         this.renderDistance = this.client.options.getEffectiveRenderDistance();
+        this.lastInitNanos = System.nanoTime();
+        this.lastInitWorld = this.world;
+        this.lastInitRenderDistance = this.renderDistance;
+        this.lastInitOculusState = com.soumyajit.compilium.compatibility.ModCompatibility.detectCurrentOculusState();
+        this.lastInitShaderEpoch = com.soumyajit.compilium.compatibility.ModCompatibility.shaderPipelineGeneration(this.lastInitOculusState);
+        this.lastInitShaderPackKey = com.soumyajit.compilium.compatibility.ModCompatibility.activeShaderPackKey(this.lastInitOculusState);
 
         this.renderSectionManager = new RenderSectionManager(this.world, this.renderDistance, commandList);
 
